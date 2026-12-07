@@ -15,13 +15,18 @@ describe ThresholdAlertsWorker do
       .and_return(true)
   end
 
-  def create_alert!(last_email_at:, last_check_at:, threshold_value: 10)
+  def create_alert!(
+    last_email_at:,
+    last_check_at:,
+    threshold_value: 10,
+    frequency: 1
+  )
     ThresholdAlert.create!(
       user: user,
       session_uuid: session.uuid,
       sensor_name: stream.sensor_name,
       threshold_value: threshold_value,
-      frequency: 1,
+      frequency: frequency,
       last_email_at: last_email_at,
       last_check_at: last_check_at,
       timezone_offset: timezone_offset,
@@ -119,6 +124,25 @@ describe ThresholdAlertsWorker do
 
       it 'sends alert email for a reading within the lookback' do
         create_reading!(at: current_time - 2.hours, value: 20)
+
+        expect_email
+      end
+    end
+
+    context 'when a daily alert is first checked a tick after its cooldown' do
+      # The worker skips the alert during the cooldown, so last_check_at stays
+      # at the email time; the first check after it lands up to 10 min late.
+      let(:last_email_at) { current_time - 24.hours - 8.minutes }
+      let!(:alert) do
+        create_alert!(
+          frequency: 24,
+          last_email_at: last_email_at,
+          last_check_at: last_email_at,
+        )
+      end
+
+      it 'sends alert email for a reading taken just after the last email' do
+        create_reading!(at: last_email_at + 5.minutes, value: 20)
 
         expect_email
       end

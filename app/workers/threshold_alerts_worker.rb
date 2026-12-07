@@ -6,7 +6,10 @@ class ThresholdAlertsWorker
   # The window starts at the last email, so readings taken during the cooldown
   # still count. Without a cap, an alert that last emailed years ago scans
   # years of readings and emails about them as if they were new.
-  MAX_LOOKBACK = 24.hours
+  # 25 h, not 24: a daily alert's first check after its cooldown runs up to one
+  # schedule tick (10 min) late, and a 24 h cap would then cut off the readings
+  # taken right after the last email.
+  MAX_LOOKBACK = 25.hours
 
   def perform
     return unless A9n.sidekiq_threshold_exceeded_alerts_enabled
