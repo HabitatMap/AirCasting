@@ -3,16 +3,25 @@ require 'sidekiq-scheduler'
 class ThresholdAlertsWorker
   include Sidekiq::Worker
 
+  # The window starts at the last email, so readings taken during the cooldown
+  # still count. Without a cap, an alert that last emailed years ago scans
+  # years of readings and emails about them as if they were new.
+  # 25 h, not 24: a daily alert's first check after its cooldown runs up to one
+  # schedule tick (10 min) late, and a 24 h cap would then cut off the readings
+  # taken right after the last email.
+  MAX_LOOKBACK = 25.hours
+
   def perform
     return unless A9n.sidekiq_threshold_exceeded_alerts_enabled
 
     current_time = Time.current
-    alerts = ThresholdAlert.joins(:user, stream: :session).all
+    alerts =
+      ThresholdAlert.joins(:user, stream: :session).preload(stream: :session)
 
     alerts.each do |alert|
       next if was_recently_sent?(alert, current_time)
 
-      threshold_exceeded = measurements_above_threshold?(alert)
+      threshold_exceeded = measurements_above_threshold?(alert, current_time)
 
       ActiveRecord::Base.transaction do
         alert.update!(last_check_at: current_time)
@@ -32,15 +41,23 @@ class ThresholdAlertsWorker
     (alert.last_email_at + alert.frequency.hours) > current_time
   end
 
-  def measurements_above_threshold?(alert)
-    time_to_compare =
-      alert.last_email_at || alert.last_check_at || alert.created_at
+  def measurements_above_threshold?(alert, current_time)
+    time_to_compare = [
+      alert.last_email_at || alert.last_check_at || alert.created_at,
+      current_time - MAX_LOOKBACK,
+    ].max
 
-    Measurement
+    measurements_for(alert.stream)
       .where(stream_id: alert.stream_id)
       .where('time_with_time_zone >= ?', time_to_compare)
       .where('value > ?', alert.threshold_value)
       .exists?
+  end
+
+  # Fixed sessions have written only fixed_measurements since #1067
+  # (2025-09-23); mobile sessions still write measurements.
+  def measurements_for(stream)
+    stream.fixed? ? FixedMeasurement : Measurement
   end
 
   def send_email(alert)

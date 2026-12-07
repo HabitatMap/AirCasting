@@ -4,7 +4,6 @@ describe ThresholdAlertsWorker do
   ActiveJob::Base.queue_adapter = :test
 
   let(:user) { create_user!(email: 'user@ex.com') }
-  let(:session) { create_session!(user: user, title: 'Session Title') }
   let(:stream) { create_stream!(session: session, sensor_name: 'PM2.5') }
   let(:timezone_offset) { -18_000 }
   let(:current_time) { Time.current }
@@ -16,191 +15,201 @@ describe ThresholdAlertsWorker do
       .and_return(true)
   end
 
-  context 'when measurement exceeds threshold value' do
-    context 'when time passed since last email > frequency' do
-      let!(:alert) do
-        ThresholdAlert.create(
-          user: user,
-          session_uuid: session.uuid,
-          sensor_name: stream.sensor_name,
-          threshold_value: 10,
-          frequency: 1,
-          last_email_at: current_time - 70.minutes,
-          last_check_at: current_time - 10.minutes,
-          timezone_offset: timezone_offset,
-          stream: stream,
-        )
-      end
-      let!(:measurement) do
-        create_measurement!(
-          stream: stream,
-          time: current_time + timezone_offset,
-          time_with_time_zone: current_time - 20.minutes,
-          value: 20,
-        )
-      end
+  def create_alert!(
+    last_email_at:,
+    last_check_at:,
+    threshold_value: 10,
+    frequency: 1
+  )
+    ThresholdAlert.create!(
+      user: user,
+      session_uuid: session.uuid,
+      sensor_name: stream.sensor_name,
+      threshold_value: threshold_value,
+      frequency: frequency,
+      last_email_at: last_email_at,
+      last_check_at: last_check_at,
+      timezone_offset: timezone_offset,
+      stream: stream,
+    )
+  end
 
-      it 'sends alert email' do
-        expect { subject.perform }.to have_enqueued_mail(
-          UserMailer,
-          :threshold_exceeded_email,
-        )
-      end
+  def expect_email
+    expect { subject.perform }.to have_enqueued_mail(
+      UserMailer,
+      :threshold_exceeded_email,
+    )
+  end
 
-      context 'when measurement is exactly at the comparison time' do
+  def expect_no_email
+    expect { subject.perform }.not_to have_enqueued_mail(
+      UserMailer,
+      :threshold_exceeded_email,
+    )
+  end
+
+  shared_examples 'a threshold alert check' do
+    context 'when measurement exceeds threshold value' do
+      context 'when time passed since last email > frequency' do
         let!(:alert) do
-          ThresholdAlert.create(
-            user: user,
-            session_uuid: session.uuid,
-            sensor_name: stream.sensor_name,
-            threshold_value: 10,
-            frequency: 1,
+          create_alert!(
             last_email_at: current_time - 70.minutes,
             last_check_at: current_time - 10.minutes,
-            timezone_offset: timezone_offset,
-            stream: stream,
-          )
-        end
-        let!(:measurement) do
-          create_measurement!(
-            stream: stream,
-            time: current_time + timezone_offset,
-            time_with_time_zone: alert.last_check_at,
-            value: 20,
           )
         end
 
         it 'sends alert email' do
-          expect { subject.perform }.to have_enqueued_mail(
-            UserMailer,
-            :threshold_exceeded_email,
-          )
+          create_reading!(at: current_time - 20.minutes, value: 20)
+
+          expect_email
+        end
+
+        it 'sends alert email when measurement is exactly at the comparison time' do
+          create_reading!(at: alert.last_check_at, value: 20)
+
+          expect_email
+        end
+
+        it 'does not send alert email when measurement is exactly at threshold value' do
+          create_reading!(at: current_time - 20.minutes, value: 10)
+
+          expect_no_email
         end
       end
 
-      context 'when measurement is exactly at threshold value' do
+      context 'when time passed since last email < frequency' do
         let!(:alert) do
-          ThresholdAlert.create(
-            user: user,
-            session_uuid: session.uuid,
-            sensor_name: stream.sensor_name,
-            threshold_value: 10,
-            frequency: 1,
-            last_email_at: current_time - 70.minutes,
-            last_check_at: current_time - 10.minutes,
-            timezone_offset: timezone_offset,
-            stream: stream,
-          )
-        end
-        let!(:measurement) do
-          create_measurement!(
-            stream: stream,
-            time: current_time + timezone_offset,
-            time_with_time_zone: current_time - 20.minutes,
-            value: 10,
+          create_alert!(
+            last_email_at: current_time - 10.minutes,
+            last_check_at: current_time - 5.minutes,
           )
         end
 
         it 'does not send alert email' do
-          expect { subject.perform }.not_to have_enqueued_mail(
-            UserMailer,
-            :threshold_exceeded_email,
+          create_reading!(at: current_time - 20.minutes, value: 20)
+
+          expect_no_email
+        end
+      end
+
+      context 'when time passed since last email is exactly at frequency' do
+        let!(:alert) do
+          create_alert!(
+            last_email_at: current_time - 60.minutes,
+            last_check_at: current_time - 10.minutes,
           )
+        end
+
+        it 'sends alert email' do
+          create_reading!(at: current_time - 20.minutes, value: 20)
+
+          expect_email
         end
       end
     end
 
-    context 'when time passed since last email < frequency' do
+    context 'when the last email was long ago' do
       let!(:alert) do
-        ThresholdAlert.create(
-          user: user,
-          session_uuid: session.uuid,
-          sensor_name: stream.sensor_name,
-          threshold_value: 10,
-          frequency: 1,
-          last_email_at: current_time - 10.minutes,
-          last_check_at: current_time - 5.minutes,
-          timezone_offset: timezone_offset,
-          stream: stream,
+        create_alert!(
+          last_email_at: current_time - 400.days,
+          last_check_at: current_time - 10.minutes,
         )
       end
-      let!(:measurement) do
-        create_measurement!(
-          stream: stream,
-          time: current_time + timezone_offset,
-          time_with_time_zone: current_time - 20.minutes,
-          value: 20,
+
+      it 'does not send alert email for a reading older than the lookback' do
+        create_reading!(at: current_time - 2.days, value: 20)
+
+        expect_no_email
+      end
+
+      it 'sends alert email for a reading within the lookback' do
+        create_reading!(at: current_time - 2.hours, value: 20)
+
+        expect_email
+      end
+    end
+
+    context 'when a daily alert is first checked a tick after its cooldown' do
+      # The worker skips the alert during the cooldown, so last_check_at stays
+      # at the email time; the first check after it lands up to 10 min late.
+      let(:last_email_at) { current_time - 24.hours - 8.minutes }
+      let!(:alert) do
+        create_alert!(
+          frequency: 24,
+          last_email_at: last_email_at,
+          last_check_at: last_email_at,
+        )
+      end
+
+      it 'sends alert email for a reading taken just after the last email' do
+        create_reading!(at: last_email_at + 5.minutes, value: 20)
+
+        expect_email
+      end
+    end
+
+    context 'when measurements do not exceed threshold value' do
+      let!(:alert) do
+        create_alert!(
+          threshold_value: 30,
+          last_email_at: current_time - 70.minutes,
+          last_check_at: current_time - 10.minutes,
         )
       end
 
       it 'does not send alert email' do
-        expect { subject.perform }.not_to have_enqueued_mail(
-          UserMailer,
-          :threshold_exceeded_email,
-        )
-      end
-    end
+        create_reading!(at: current_time - 20.minutes, value: 20)
 
-    context 'when time passed since last email is exactly at frequency' do
-      let!(:alert) do
-        ThresholdAlert.create(
-          user: user,
-          session_uuid: session.uuid,
-          sensor_name: stream.sensor_name,
-          threshold_value: 10,
-          frequency: 1,
-          last_email_at: current_time - 60.minutes,
-          last_check_at: current_time - 10.minutes,
-          timezone_offset: timezone_offset,
-          stream: stream,
-        )
-      end
-      let!(:measurement) do
-        create_measurement!(
-          stream: stream,
-          time: current_time + timezone_offset,
-          time_with_time_zone: current_time - 20.minutes,
-          value: 20,
-        )
-      end
-
-      it 'sends alert email' do
-        expect { subject.perform }.to have_enqueued_mail(
-          UserMailer,
-          :threshold_exceeded_email,
-        )
+        expect_no_email
       end
     end
   end
 
-  context 'when measurements do not exceed threshold value' do
-    let!(:alert) do
-      ThresholdAlert.create(
-        user: user,
-        session_uuid: session.uuid,
-        sensor_name: stream.sensor_name,
-        threshold_value: 30,
-        frequency: 1,
-        last_email_at: current_time - 70.minutes,
-        last_check_at: current_time - 10.minutes,
-        timezone_offset: timezone_offset,
-        stream: stream,
-      )
-    end
-    let!(:measurement) do
+  context 'with a mobile session' do
+    let(:session) { create_session!(user: user, title: 'Session Title') }
+
+    def create_reading!(at:, value:)
       create_measurement!(
         stream: stream,
         time: current_time + timezone_offset,
-        time_with_time_zone: current_time - 20.minutes,
-        value: 20,
+        time_with_time_zone: at,
+        value: value,
       )
     end
 
-    it 'does not send alert email' do
-      expect { subject.perform }.not_to have_enqueued_mail(
-        UserMailer,
-        :threshold_exceeded_email,
+    it_behaves_like 'a threshold alert check'
+  end
+
+  context 'with a fixed session' do
+    let(:session) { create_fixed_session!(user: user, title: 'Session Title') }
+
+    # Fixed ingest writes only fixed_measurements since #1067; the worker read
+    # measurements and never fired for fixed sessions.
+    def create_reading!(at:, value:)
+      create(
+        :fixed_measurement,
+        stream: stream,
+        time: at,
+        time_with_time_zone: at,
+        value: value,
       )
+    end
+
+    it_behaves_like 'a threshold alert check'
+
+    it 'ignores a fixed stream reading in the measurements table' do
+      create_alert!(
+        last_email_at: current_time - 70.minutes,
+        last_check_at: current_time - 10.minutes,
+      )
+      create_measurement!(
+        stream: stream,
+        time: current_time,
+        time_with_time_zone: current_time - 20.minutes,
+        value: 20,
+      )
+
+      expect_no_email
     end
   end
 end
