@@ -37,6 +37,18 @@ describe StreamsRepository do
     end
   end
 
+  describe '#find_fixed_by_session_uuid_and_sensor_name' do
+    it 'finds a fixed session stream and ignores a mobile one' do
+      fixed = create_stream!(session: create_fixed_session!(uuid: 'fixed-uuid'), sensor_name: 'sensor-1')
+      create_stream!(session: create_session!(uuid: 'mobile-uuid'), sensor_name: 'sensor-1')
+
+      expect(subject.find_fixed_by_session_uuid_and_sensor_name(session_uuid: 'fixed-uuid', sensor_name: 'sensor-1'))
+        .to eq(fixed)
+      expect(subject.find_fixed_by_session_uuid_and_sensor_name(session_uuid: 'mobile-uuid', sensor_name: 'sensor-1'))
+        .to be_nil
+    end
+  end
+
   it '#calculate_bounding_box! recalculates the bounding box and saves to database' do
     stream =
       create_stream!(

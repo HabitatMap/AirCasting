@@ -35,8 +35,8 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
         schema type: :array, items: ALERT_SCHEMA
 
         let(:user) { create(:user) }
-        let(:session) { create(:mobile_session, user: user, uuid: 'sess-uuid-1') }
-        let(:stream) { create(:stream, session: session, sensor_name: 'AirBeam2-PM2.5') }
+        let(:session) { create(:fixed_session, user: user, uuid: 'sess-uuid-1') }
+        let(:stream) { create(:stream, :fixed, session: session, sensor_name: 'AirBeam2-PM2.5') }
         before do
           create(:threshold_alert, user_id: user.id, stream: stream,
                  session_uuid: 'sess-uuid-1', sensor_name: 'AirBeam2-PM2.5',
@@ -49,6 +49,11 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
 
     post 'Create a threshold alert' do
       tags 'Mobile app: Thresholds'
+      description <<~DESC
+        Creates an alert that fires **above** the value, on a **fixed** session's
+        stream. A mobile or unknown `session_uuid` answers `400`
+        `{"session_uuid": ["fixed session not found"]}`.
+      DESC
       security [{ basic_auth: [] }]
       consumes 'application/json'
       produces 'application/json'
@@ -75,8 +80,8 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
         schema type: :object, required: %w[id], properties: { id: { type: :integer } }
 
         let(:user) { create(:user) }
-        let(:session) { create(:mobile_session, user: user, uuid: 'sess-uuid-2') }
-        let(:stream) { create(:stream, session: session, sensor_name: 'AirBeam2-PM2.5') }
+        let(:session) { create(:fixed_session, user: user, uuid: 'sess-uuid-2') }
+        let(:stream) { create(:stream, :fixed, session: session, sensor_name: 'AirBeam2-PM2.5') }
         let(:body) do
           { data: { sensor_name: 'AirBeam2-PM2.5', session_uuid: 'sess-uuid-2',
                     threshold_value: 35.0, frequency: 1, timezone_offset: -18_000 } }
@@ -105,8 +110,8 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
 
       response '204', 'deleted' do
         let(:user) { create(:user) }
-        let(:session) { create(:mobile_session, user: user, uuid: 'sess-uuid-3') }
-        let(:stream) { create(:stream, session: session) }
+        let(:session) { create(:fixed_session, user: user, uuid: 'sess-uuid-3') }
+        let(:stream) { create(:stream, :fixed, session: session) }
         let(:alert) { create(:threshold_alert, user_id: user.id, stream: stream) }
         let(:id) { alert.id }
         before { sign_in user }

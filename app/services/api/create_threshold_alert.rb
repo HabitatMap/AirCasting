@@ -8,6 +8,9 @@ module Api
 
     def call
       return Failure.new(contract.errors.to_h) if contract.failure?
+      # Alerts exist for fixed sessions only. A mobile session was accepted by
+      # accident before; an unknown one crashed on `nil.id` (500).
+      return Failure.new(session_uuid: ['fixed session not found']) unless stream
 
       alert =
         ThresholdAlert.create(
@@ -37,7 +40,7 @@ module Api
     end
 
     def stream
-      streams_repository.find_by_session_uuid_and_sensor_name(
+      @stream ||= streams_repository.find_fixed_by_session_uuid_and_sensor_name(
         session_uuid: data[:session_uuid],
         sensor_name: data[:sensor_name],
       )

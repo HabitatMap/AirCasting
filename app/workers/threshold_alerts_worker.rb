@@ -20,8 +20,13 @@ class ThresholdAlertsWorker
     return unless A9n.sidekiq_threshold_exceeded_alerts_enabled
 
     current_time = Time.current
+    # Fixed sessions only. Legacy POST once accepted a mobile session by
+    # accident; none exist in production (2026-12-04) and none are checked.
     alerts =
-      ThresholdAlert.joins(:user, stream: :session).preload(stream: :session)
+      ThresholdAlert
+        .joins(:user, stream: :session)
+        .where(sessions: { type: 'FixedSession' })
+        .preload(stream: :session)
 
     alerts.each do |alert|
       next if was_recently_sent?(alert, current_time)
@@ -56,17 +61,11 @@ class ThresholdAlertsWorker
     ].max
     comparison = alert.below? ? 'value < ?' : 'value > ?'
 
-    measurements_for(alert.stream)
+    FixedMeasurement
       .where(stream_id: alert.stream_id)
       .where('time_with_time_zone >= ?', time_to_compare)
       .where(comparison, alert.threshold_value)
       .exists?
-  end
-
-  # Fixed sessions have written only fixed_measurements since #1067
-  # (2025-09-23); mobile sessions still write measurements.
-  def measurements_for(stream)
-    stream.fixed? ? FixedMeasurement : Measurement
   end
 
   def send_email(alert)

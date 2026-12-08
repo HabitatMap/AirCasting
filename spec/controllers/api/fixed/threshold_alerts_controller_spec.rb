@@ -33,6 +33,34 @@ describe Api::Fixed::ThresholdAlertsController do
       end
     end
 
+    context 'with a mobile session' do
+      it 'refuses it with 400 and creates nothing' do
+        session = create_session!(uuid: uuid, type: 'MobileSession')
+        create_stream!(session: session, sensor_name: 'PM2.5')
+
+        post :create,
+             params: { data: { sensor_name: 'PM2.5', session_uuid: uuid, threshold_value: 15.0,
+                               frequency: 1, timezone_offset: timezone_offset } },
+             format: :json
+
+        expect(response.status).to eq 400
+        expect(json_response).to eq('session_uuid' => ['fixed session not found'])
+        expect(ThresholdAlert.count).to eq 0
+      end
+    end
+
+    context 'with an unknown session' do
+      it 'answers 400, not 500' do
+        post :create,
+             params: { data: { sensor_name: 'PM2.5', session_uuid: 'nope', threshold_value: 15.0,
+                               frequency: 1, timezone_offset: timezone_offset } },
+             format: :json
+
+        expect(response.status).to eq 400
+        expect(json_response).to eq('session_uuid' => ['fixed session not found'])
+      end
+    end
+
     context 'with invalid params' do
       let(:params) do
         {

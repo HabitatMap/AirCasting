@@ -234,19 +234,25 @@ describe ThresholdAlertsWorker do
     end
   end
 
+  # Alerts are for fixed sessions only; legacy POST once accepted a mobile
+  # session by accident.
   context 'with a mobile session' do
     let(:session) { create_session!(user: user, title: 'Session Title') }
 
-    def create_reading!(at:, value:)
+    it 'ignores the alert' do
+      create_alert!(
+        last_email_at: current_time - 70.minutes,
+        last_check_at: current_time - 10.minutes,
+      )
       create_measurement!(
         stream: stream,
         time: current_time + timezone_offset,
-        time_with_time_zone: at,
-        value: value,
+        time_with_time_zone: current_time - 20.minutes,
+        value: 20,
       )
-    end
 
-    it_behaves_like 'a threshold alert check'
+      expect_no_email
+    end
   end
 
   context 'with a fixed session' do
