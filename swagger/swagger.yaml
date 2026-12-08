@@ -2714,6 +2714,10 @@ paths:
       summary: List the current user's threshold alerts
       tags:
       - 'Mobile app: Thresholds'
+      description: |
+        Only alerts that fire when a reading goes **above** the value. Alerts that
+        fire below a value exist only on `/api/v3/fixed_sessions/{uuid}/threshold_alerts`
+        and never appear here, nor can `DELETE` below remove them.
       security:
       - basic_auth: []
       responses:
@@ -2746,8 +2750,9 @@ paths:
                       example: 35.0
                     frequency:
                       type: integer
-                      description: Minimum minutes between alert emails
-                      example: 60
+                      description: 'Hours between alert emails: at most one email
+                        per this many hours. The apps send 1 or 24'
+                      example: 1
                     timezone_offset:
                       type: integer
                       description: Seconds offset from UTC
@@ -2756,6 +2761,10 @@ paths:
       summary: Create a threshold alert
       tags:
       - 'Mobile app: Thresholds'
+      description: |
+        Creates an alert that fires **above** the value, on a **fixed** session's
+        stream. A mobile or unknown `session_uuid` answers `400`
+        `{"session_uuid": ["fixed session not found"]}`.
       security:
       - basic_auth: []
       parameters: []
@@ -2812,7 +2821,8 @@ paths:
                       example: 35.0
                     frequency:
                       type: integer
-                      example: 60
+                      description: Hours between alert emails (1 or 24)
+                      example: 1
                     timezone_offset:
                       type: integer
                       example: -18000
@@ -4329,6 +4339,358 @@ paths:
                   message:
                     type: string
                     example: Station not found
+  "/api/v3/fixed_sessions/{uuid}/threshold_alerts":
+    parameters:
+    - name: uuid
+      in: path
+      required: true
+      schema:
+        type: string
+    get:
+      summary: "[ALPHA] The caller's threshold alerts on a fixed session"
+      tags:
+      - 'Mobile app: Thresholds'
+      description: |
+        One entry per stream that has at least one alert, sorted by `sensor_name`.
+        Streams with no alert are absent. Only the caller's alerts are returned.
+
+        Any fixed session the caller can see works — their own, or someone
+        else's public one. A private session of someone else answers `404`.
+      responses:
+        '200':
+          description: the alerts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - sensor_name
+                  - above
+                  - below
+                  properties:
+                    sensor_name:
+                      type: string
+                      example: AirBeam3-PM2.5
+                    above:
+                      type: object
+                      nullable: true
+                      required:
+                      - threshold_value
+                      - frequency
+                      properties:
+                        threshold_value:
+                          type: number
+                          format: float
+                          example: 35.0
+                        frequency:
+                          type: integer
+                          enum:
+                          - 1
+                          - 24
+                          example: 1
+                          description: 'Cooldown in hours: at most one email per this
+                            many hours. Not an averaging window.'
+                      description: Email when a reading goes above `threshold_value`.
+                        `null` = no alert.
+                    below:
+                      type: object
+                      nullable: true
+                      required:
+                      - threshold_value
+                      - frequency
+                      properties:
+                        threshold_value:
+                          type: number
+                          format: float
+                          example: 35.0
+                        frequency:
+                          type: integer
+                          enum:
+                          - 1
+                          - 24
+                          example: 1
+                          description: 'Cooldown in hours: at most one email per this
+                            many hours. Not an averaging window.'
+                      description: Email when a reading drops below `threshold_value`.
+                        `null` = no alert.
+        '404':
+          description: session not found, not fixed, or private and not yours
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: session_not_found
+                  message:
+                    type: string
+                    example: Session not found
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: unauthorized
+                  message:
+                    type: string
+                    example: Unauthorized
+    put:
+      summary: "[ALPHA] Replace the caller's threshold alerts on a fixed session"
+      tags:
+      - 'Mobile app: Thresholds'
+      description: |
+        **Full replace.** The body is the complete set of the caller's alerts on
+        this session. A stream left out of `alerts`, or a direction sent as `null`
+        or omitted, loses that alert. `{"alerts": []}` removes them all. Other
+        sessions and other users are never touched.
+
+        An alert that already exists is updated in place, so re-saving unchanged
+        settings does not reset its cooldown.
+
+        `below.threshold_value` must be less than `above.threshold_value` when both
+        are set (`too_large`, with `max`). `sensor_name` must be a stream of this
+        session (`not_found`) and appear once (`duplicate`).
+
+        Alerts have no ids here; a stream is addressed by `sensor_name`. The legacy
+        `/api/fixed/threshold_alerts` endpoints list and delete only `above` alerts,
+        so an app still on them cannot see or remove a `below` alert.
+
+        `503 try_again_later` with `Retry-After` when a concurrent save from the
+        same user holds the lock; retry the same body.
+      parameters: []
+      responses:
+        '200':
+          description: the alerts as now stored
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - sensor_name
+                  - above
+                  - below
+                  properties:
+                    sensor_name:
+                      type: string
+                      example: AirBeam3-PM2.5
+                    above:
+                      type: object
+                      nullable: true
+                      required:
+                      - threshold_value
+                      - frequency
+                      properties:
+                        threshold_value:
+                          type: number
+                          format: float
+                          example: 35.0
+                        frequency:
+                          type: integer
+                          enum:
+                          - 1
+                          - 24
+                          example: 1
+                          description: 'Cooldown in hours: at most one email per this
+                            many hours. Not an averaging window.'
+                      description: Email when a reading goes above `threshold_value`.
+                        `null` = no alert.
+                    below:
+                      type: object
+                      nullable: true
+                      required:
+                      - threshold_value
+                      - frequency
+                      properties:
+                        threshold_value:
+                          type: number
+                          format: float
+                          example: 35.0
+                        frequency:
+                          type: integer
+                          enum:
+                          - 1
+                          - 24
+                          example: 1
+                          description: 'Cooldown in hours: at most one email per this
+                            many hours. Not an averaging window.'
+                      description: Email when a reading drops below `threshold_value`.
+                        `null` = no alert.
+        '400':
+          description: validation error — `fields` names the offending key
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: validation_error
+                  message:
+                    type: string
+                    example: Request body is invalid
+                  fields:
+                    type: object
+                    description: |
+                      Per-field validation errors. Present only when the request shape is wrong.
+
+                      Keys are the parameters that failed, nested exactly as they were sent — a
+                      bad stream appears under its index in the array. Every leaf is a list of
+                      objects, one per failure:
+
+                      - `code` — machine-readable. Switch on this to show your own translated
+                        message; this API is not localised.
+                      - `message` — English, a fallback for codes you do not handle yet. Never
+                        parse it.
+                      - `params` — present when the message interpolates a value, so the
+                        sentence can be rebuilt in another language. `too_small` carries `min`,
+                        `not_included` carries `allowed`.
+
+                      Codes for a value of the wrong shape are the same on every endpoint:
+
+                      `missing`, `blank`, `not_a_string`, `not_an_integer`, `not_a_float`,
+                      `not_a_boolean`, `not_a_time`, `not_a_date`, `not_a_date_time`,
+                      `not_an_array`, `not_a_hash`, `too_small` (`min`), `too_large` (`max`),
+                      `too_short` (`min`), `too_long` (`max`), `not_included` (`allowed`),
+                      `invalid_format` (`format`), `wrong_size` (`size`).
+
+                      Codes for a rule the endpoint enforces are specific to it — `greater_than`,
+                      `greater_than_or_equal_to`, `window_too_long`, `unknown_value`, `duplicate`,
+                      `requires_one_of` and so on. Each one that compares two parameters carries
+                      the other's name in `params.other`. Each operation's `fields` example shows
+                      the codes it can return.
+
+                      New codes are added as the API grows, and `invalid` is used wherever a
+                      failure has prose but no code assigned yet. Treat both the same way: fall
+                      back to `message`. A client must never break on a code it does not know.
+                    example:
+                      alerts:
+                        '0':
+                          below:
+                            threshold_value:
+                            - code: too_large
+                              message: must be lower than above.threshold_value
+                              params:
+                                max: 10.0
+        '404':
+          description: session not found, not fixed, or private and not yours
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: session_not_found
+                  message:
+                    type: string
+                    example: Session not found
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: unauthorized
+                  message:
+                    type: string
+                    example: Unauthorized
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - alerts
+              properties:
+                alerts:
+                  type: array
+                  items:
+                    type: object
+                    required:
+                    - sensor_name
+                    properties:
+                      sensor_name:
+                        type: string
+                        example: AirBeam3-PM2.5
+                      above:
+                        type: object
+                        nullable: true
+                        required:
+                        - threshold_value
+                        - frequency
+                        properties:
+                          threshold_value:
+                            type: number
+                            format: float
+                            example: 35.0
+                          frequency:
+                            type: integer
+                            enum:
+                            - 1
+                            - 24
+                            example: 1
+                            description: 'Cooldown in hours: at most one email per
+                              this many hours. Not an averaging window.'
+                        description: Email when a reading goes above `threshold_value`.
+                          `null` = no alert.
+                      below:
+                        type: object
+                        nullable: true
+                        required:
+                        - threshold_value
+                        - frequency
+                        properties:
+                          threshold_value:
+                            type: number
+                            format: float
+                            example: 35.0
+                          frequency:
+                            type: integer
+                            enum:
+                            - 1
+                            - 24
+                            example: 1
+                            description: 'Cooldown in hours: at most one email per
+                              this many hours. Not an averaging window.'
+                        description: Email when a reading drops below `threshold_value`.
+                          `null` = no alert.
+              example:
+                alerts:
+                - sensor_name: AirBeam3-PM2.5
+                  above:
+                    threshold_value: 35
+                    frequency: 1
+                  below:
+                    threshold_value: 5
+                    frequency: 24
+        required: true
   "/api/v3/fixed_sessions":
     get:
       summary: "[ALPHA] List the signed-in user's fixed sessions"

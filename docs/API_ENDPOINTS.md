@@ -7,18 +7,18 @@
 
 | Method | Endpoint | Description | iOS | Android |
 |--------|----------|-------------|:---:|:-------:|
-| DELETE | `/api/fixed/threshold_alerts/{id}` | Delete a threshold alert | ✓ | ✓ |
+| DELETE | `/api/fixed/threshold_alerts/{id}` | Delete a threshold alert. `above` alerts only: a `below` id answers 401, as for another user's alert | ✓ | ✓ |
 | GET | `/api/fixed/active/sessions.json` | Get active fixed sessions in a bounding box | ✓ | ✓ |
 | GET | `/api/fixed/sessions/{id}.json` | Get a stream for a specific fixed session | — | ✓ |
 | GET | `/api/fixed/sessions/{id}/streams.json` | Get all streams (and measurements) for a fixed session | ✓ | ✓ |
 | GET | `/api/fixed/streams/{id}.json` | Get a single stream with measurements | ✓ | — |
-| GET | `/api/fixed/threshold_alerts` | Fetch all threshold alerts | ✓ | ✓ |
+| GET | `/api/fixed/threshold_alerts` | Fetch the user's threshold alerts. `above` only: shipped apps match by `sensor_name` alone and would show a `below` row as the stream's alert | ✓ | ✓ |
 | GET | `/api/realtime/sync_measurements.json` | Fetch new measurements since a timestamp | ✓ | ✓ |
 | GET | `/api/sessions/export_by_uuid.json` | Export / share session via email | ✓ | ✓ |
 | GET | `/api/user.json` | Sign in (HTTP Basic Auth) | ✓ | ✓ |
 | GET | `/api/user/sessions/empty.json` | Download session metadata (without measurements) | ✓ | ✓ |
 | GET | `/api/user/sessions/empty.json?stream_measurements=true` | Download full session with measurements | ✓ | ✓ |
-| POST | `/api/fixed/threshold_alerts` | Create a threshold alert | ✓ | ✓ |
+| POST | `/api/fixed/threshold_alerts` | Create an `above` threshold alert on a **fixed** session's stream; a mobile or unknown `session_uuid` answers 400 `{session_uuid: ["fixed session not found"]}`. `frequency` is a cooldown in hours (1 or 24) | ✓ | ✓ |
 | POST | `/api/realtime/measurements` | Upload fixed measurements (gzip + base64) | ✓ | ✓ |
 | POST | `/api/realtime/sessions.json` | Create a new fixed WiFi session | ✓ | ✓ |
 | POST | `/api/sessions` | Upload / create a mobile session | ✓ | ✓ |
@@ -86,6 +86,8 @@ Highcharts can plot with `useUTC: true`.
 | GET | `/api/v3/fixed_sessions/{uuid}/measurements` | Measurements for one stream — `sensor_name` required; last 6h by default, or a ≤12h `start_time`/`end_time` window. No point cap. No `latitude`/`longitude` (static per-session location) |
 | POST | `/api/v3/fixed_sessions/{uuid}/finish` | Decommission a monitor. Takes no body — server time; unlike the mobile route it has no `finished_at` |
 | POST | `/api/v3/fixed_sessions/{uuid}/measurements` | Upload binary measurements (9-byte frames, 6000 max per request) |
+| GET | `/api/v3/fixed_sessions/{uuid}/threshold_alerts` | The caller's alerts on one fixed session (own, or someone else's public one), one entry per stream: `{sensor_name, above, below}`, each direction `{threshold_value, frequency}` or `null`. No ids |
+| PUT | `/api/v3/fixed_sessions/{uuid}/threshold_alerts` | **Full replace** of the caller's alerts on that session — a stream or direction left out is deleted; existing alerts are updated in place, keeping their cooldown. `below` < `above` (`too_large`). 503 `try_again_later` on a concurrent save. `spec/swagger/v3/fixed_session_threshold_alerts_spec.rb` |
 | GET | `/api/v3/explore/map` | Public. Active outdoor AirBeam fixed sessions and EPA stations in a viewport, clustered on the server. `sources` and `measurement_types` are comma-separated, empty = all; whole-number `zoom`. Stations carry title, provider and a `streams` array — one entry per selected stream with `stream_id`, `sensor_name`, `measurement_type`, `unit_symbol` and a `last_measurement` `{value, time}` shaped as on `/api/v3/fixed_sessions`, `value` rounded to an integer; clusters only position and count, plus `value` when one measurement type is selected |
 | GET | `/api/v3/explore/stations/{uuid}` | Public. One station in full, behind a marker on `/api/v3/explore/map`, AirBeam session or EPA/EEA station, addressed by `uuid` alone — `sessions.uuid` or `stations.uuid`. A superset of the map's item: adds `device_model` (model only, never the MAC or the owner's device name; null for a station), `is_active`, `time_zone` (IANA zone **of the sensor**, so a client renders the epoch-ms timestamps as local time where the station stands, not where the reader is; non-null for both sources), `share_url` (`/s/<token>` for an AirBeam session, `/g/<token>` for a government station; **absent, not null**, for a station stored before `stations.url_token` existed and not yet backfilled), and per stream `update_frequency` plus `last_24h` `{min, max}` from raw readings. Returns **every** stream, not only the map's filter parameters, and has **no liveness filter** — a favourite that stopped reporting still opens, with `is_active: false` and `last_24h: null`. Private, indoor, excluded and unknown all answer the same 404 |
 | GET | `/api/v3/explore/stations/{uuid}/measurements` | Public, no token. The readings behind one stream of a station from `/api/v3/explore/stations/{uuid}`, either source. Required `sensor_name` — one stream per call, spelled as the detail endpoint spells it (`Government-<pollutant>` for a government stream). Optional `start_time`/`end_time`, epoch ms, sent together, at most 12h apart; omitted = the last 6h anchored on the station's last reading, so a quiet station still answers. Returns `[{time, value}]` ascending, `value` unrounded, no `latitude`/`longitude` — both sources stand still. **`time` is a real UTC instant** in epoch ms, the same contract as `/api/v3/fixed_sessions/{uuid}/measurements`; that one converts out of the local-as-UTC `time` column, this one reads `time_with_time_zone` directly, and the two agree except in the repeated hour of a DST fall-back. 404 `not_found` for both "no public station with this uuid" and "station has no such stream"; only the `message` distinguishes them |
