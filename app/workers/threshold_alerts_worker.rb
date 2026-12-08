@@ -21,15 +21,15 @@ class ThresholdAlertsWorker
     alerts.each do |alert|
       next if was_recently_sent?(alert, current_time)
 
-      threshold_exceeded = measurements_above_threshold?(alert, current_time)
+      crossed = threshold_crossed?(alert, current_time)
 
       ActiveRecord::Base.transaction do
         alert.update!(last_check_at: current_time)
 
-        alert.update!(last_email_at: current_time) if threshold_exceeded
+        alert.update!(last_email_at: current_time) if crossed
       end
 
-      send_email(alert) if threshold_exceeded
+      send_email(alert) if crossed
     end
   end
 
@@ -41,16 +41,20 @@ class ThresholdAlertsWorker
     (alert.last_email_at + alert.frequency.hours) > current_time
   end
 
-  def measurements_above_threshold?(alert, current_time)
+  # Strictly past the value in the alert's direction: a reading equal to the
+  # threshold crosses neither way. No readings at all is not "below" — a
+  # monitor that went quiet sends nothing.
+  def threshold_crossed?(alert, current_time)
     time_to_compare = [
       alert.last_email_at || alert.last_check_at || alert.created_at,
       current_time - MAX_LOOKBACK,
     ].max
+    comparison = alert.below? ? 'value < ?' : 'value > ?'
 
     measurements_for(alert.stream)
       .where(stream_id: alert.stream_id)
       .where('time_with_time_zone >= ?', time_to_compare)
-      .where('value > ?', alert.threshold_value)
+      .where(comparison, alert.threshold_value)
       .exists?
   end
 
@@ -66,7 +70,7 @@ class ThresholdAlertsWorker
     sensor = alert.stream.sensor_name
 
     UserMailer
-      .with(user: user, title: title, sensor: sensor)
+      .with(user: user, title: title, sensor: sensor, direction: alert.direction)
       .threshold_exceeded_email
       .deliver_later
   end

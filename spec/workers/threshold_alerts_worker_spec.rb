@@ -19,7 +19,8 @@ describe ThresholdAlertsWorker do
     last_email_at:,
     last_check_at:,
     threshold_value: 10,
-    frequency: 1
+    frequency: 1,
+    direction: 'above'
   )
     ThresholdAlert.create!(
       user: user,
@@ -27,6 +28,7 @@ describe ThresholdAlertsWorker do
       sensor_name: stream.sensor_name,
       threshold_value: threshold_value,
       frequency: frequency,
+      direction: direction,
       last_email_at: last_email_at,
       last_check_at: last_check_at,
       timezone_offset: timezone_offset,
@@ -159,6 +161,47 @@ describe ThresholdAlertsWorker do
 
       it 'does not send alert email' do
         create_reading!(at: current_time - 20.minutes, value: 20)
+
+        expect_no_email
+      end
+    end
+
+    context 'with a below alert' do
+      let!(:alert) do
+        create_alert!(
+          direction: 'below',
+          threshold_value: 10,
+          last_email_at: current_time - 70.minutes,
+          last_check_at: current_time - 10.minutes,
+        )
+      end
+
+      it 'sends the dropped-below email for a reading under the value' do
+        create_reading!(at: current_time - 20.minutes, value: 4)
+
+        expect { subject.perform }.to have_enqueued_mail(UserMailer, :threshold_exceeded_email)
+          .with(a_hash_including(params: a_hash_including(direction: 'below')))
+      end
+
+      it 'does not send alert email for a reading exactly at the value' do
+        create_reading!(at: current_time - 20.minutes, value: 10)
+
+        expect_no_email
+      end
+
+      it 'does not send alert email for a reading above the value' do
+        create_reading!(at: current_time - 20.minutes, value: 40)
+
+        expect_no_email
+      end
+
+      it 'does not send alert email when there are no readings at all' do
+        expect_no_email
+      end
+
+      it 'respects the cooldown like an above alert' do
+        alert.update!(last_email_at: current_time - 10.minutes)
+        create_reading!(at: current_time - 5.minutes, value: 4)
 
         expect_no_email
       end

@@ -1,1 +1,1 @@
-Your <%= @sensor %> measurements exceeded the value defined in your threshold alert for session <%= @title %>.
+Your <%= @sensor %> measurements <%= @below ? 'dropped below' : 'exceeded' %> the value defined in your threshold alert for session <%= @title %>.
