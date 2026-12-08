@@ -32,12 +32,16 @@ module Api
       end
 
       def destroy
-        alert = current_user.threshold_alerts.above.find(params[:id])
-        alert&.destroy
+        ActiveRecord::Base.transaction do
+          ::ThresholdAlerts::UserLock.acquire!(current_user)
+          current_user.threshold_alerts.above.find(params[:id]).destroy!
+        end
 
         head :no_content
       rescue ActiveRecord::RecordNotFound
         head :unauthorized
+      rescue ActiveRecord::LockWaitTimeout
+        head :service_unavailable
       end
 
       private

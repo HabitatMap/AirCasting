@@ -12,7 +12,9 @@ module Api
       # accident before; an unknown one crashed on `nil.id` (500).
       return Failure.new(session_uuid: ['fixed session not found']) unless stream
 
-      alert =
+      alert = ActiveRecord::Base.transaction do
+        ThresholdAlerts::UserLock.acquire!(user)
+
         ThresholdAlert.create(
           user_id: user.id,
           session_uuid: data[:session_uuid],
@@ -23,12 +25,15 @@ module Api
           stream_id: stream.id,
           direction: ThresholdAlert.directions[:above],
         )
+      end
 
       if alert.persisted?
         Success.new(alert.id)
       else
         Failure.new(['something went wrong'])
       end
+    rescue ActiveRecord::LockWaitTimeout
+      Failure.new(['something went wrong'])
     end
 
     private

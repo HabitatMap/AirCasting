@@ -256,6 +256,45 @@ describe 'Threshold alerts on a fixed session' do
       expect(ThresholdAlert.exists?(below.id)).to be(true)
     end
 
+    # All writers share ThresholdAlerts::UserLock, so a legacy save can neither
+    # break a concurrent v3 replace nor be silently undone by it.
+    context 'while another save holds the user lock' do
+      before do
+        allow(ThresholdAlerts::UserLock).to receive(:acquire!)
+          .and_raise(ActiveRecord::LockWaitTimeout)
+      end
+
+      it 'answer DELETE with 503 and keep the alert' do
+        above = ThresholdAlert.above.sole
+
+        delete "/api/fixed/threshold_alerts/#{above.id}", headers: basic_headers
+
+        expect(response).to have_http_status(:service_unavailable)
+        expect(ThresholdAlert.exists?(above.id)).to be(true)
+      end
+
+      it 'answer POST with 400 and create nothing' do
+        create(:stream, :fixed, session: session_record, sensor_name: 'AirBeam3-RH')
+
+        post '/api/fixed/threshold_alerts',
+             params: { data: { sensor_name: 'AirBeam3-RH', session_uuid: session_record.uuid,
+                               threshold_value: 80, frequency: 1, timezone_offset: 0 } }.to_json,
+             headers: basic_headers.merge('CONTENT_TYPE' => 'application/json')
+
+        expect(response).to have_http_status(:bad_request)
+        expect(ThresholdAlert.count).to eq(2)
+      end
+
+      it 'answer the v3 PUT with 503 try_again_later' do
+        put_alerts([])
+
+        expect(response).to have_http_status(:service_unavailable)
+        expect(response.parsed_body['error_code']).to eq('try_again_later')
+        expect(response.headers['Retry-After']).to be_present
+        expect(ThresholdAlert.count).to eq(2)
+      end
+    end
+
     it 'let an old app replace its above alert without touching the below one' do
       above = ThresholdAlert.above.sole
 
