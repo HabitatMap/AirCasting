@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_11_02_120000) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_07_120100) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
   enable_extension "postgis"
@@ -468,9 +468,11 @@ ActiveRecord::Schema[7.0].define(version: 2026_11_02_120000) do
     t.integer "timezone_offset", default: 0
     t.datetime "last_check_at", precision: nil
     t.bigint "stream_id", null: false
+    t.string "direction", default: "above", null: false
     t.index ["session_uuid", "sensor_name"], name: "index_threshold_alerts_on_session_uuid_and_sensor_name"
     t.index ["stream_id"], name: "index_threshold_alerts_on_stream_id"
-    t.index ["user_id", "stream_id"], name: "index_threshold_alerts_on_user_id_and_stream_id", unique: true
+    t.index ["user_id", "stream_id", "direction"], name: "index_threshold_alerts_on_user_stream_direction", unique: true
+    t.check_constraint "direction::text = ANY (ARRAY['above'::character varying, 'below'::character varying]::text[])", name: "threshold_alerts_direction_check"
   end
 
   create_table "threshold_sets", force: :cascade do |t|
