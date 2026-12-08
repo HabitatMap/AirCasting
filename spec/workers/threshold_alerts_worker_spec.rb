@@ -131,6 +131,32 @@ describe ThresholdAlertsWorker do
       end
     end
 
+    context 'when the alert never emailed' do
+      # Readings arrive late; the window must not start at the last check.
+      it 'sends alert email for a reading measured before the last check' do
+        alert = create_alert!(last_email_at: nil, last_check_at: current_time - 10.minutes)
+        alert.update_columns(created_at: current_time - 3.days)
+        create_reading!(at: current_time - 5.hours, value: 20)
+
+        expect_email
+      end
+
+      it 'does not send alert email for a reading older than the lookback' do
+        alert = create_alert!(last_email_at: nil, last_check_at: current_time - 10.minutes)
+        alert.update_columns(created_at: current_time - 3.days)
+        create_reading!(at: current_time - 2.days, value: 20)
+
+        expect_no_email
+      end
+
+      it 'does not send alert email for a reading taken before the alert was created' do
+        create_alert!(last_email_at: nil, last_check_at: nil)
+        create_reading!(at: current_time - 2.hours, value: 20)
+
+        expect_no_email
+      end
+    end
+
     context 'when a daily alert is first checked a tick after its cooldown' do
       # The worker skips the alert during the cooldown, so last_check_at stays
       # at the email time; the first check after it lands up to 10 min late.

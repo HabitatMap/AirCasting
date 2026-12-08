@@ -4,8 +4,13 @@ class ThresholdAlertsWorker
   include Sidekiq::Worker
 
   # The window starts at the last email, so readings taken during the cooldown
-  # still count. Without a cap, an alert that last emailed years ago scans
-  # years of readings and emails about them as if they were new.
+  # still count, or at the alert's creation if it never emailed. Not at the
+  # last check: readings arrive late (buffered AirBeam uploads, hourly
+  # government ingest), and one measured before the previous check but stored
+  # after it would never be seen. Product call (2026-12-08): better an alert
+  # about a reading from hours ago than none.
+  # Without a cap, an alert that last emailed years ago scans years of
+  # readings and emails about them as if they were new.
   # 25 h, not 24: a daily alert's first check after its cooldown runs up to one
   # schedule tick (10 min) late, and a 24 h cap would then cut off the readings
   # taken right after the last email.
@@ -46,7 +51,7 @@ class ThresholdAlertsWorker
   # monitor that went quiet sends nothing.
   def threshold_crossed?(alert, current_time)
     time_to_compare = [
-      alert.last_email_at || alert.last_check_at || alert.created_at,
+      alert.last_email_at || alert.created_at,
       current_time - MAX_LOOKBACK,
     ].max
     comparison = alert.below? ? 'value < ?' : 'value > ?'
