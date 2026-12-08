@@ -18,6 +18,7 @@ module Api
           frequency: data[:frequency],
           timezone_offset: data[:timezone_offset],
           stream_id: stream.id,
+          direction: ThresholdAlert.directions[:above],
         )
 
       if alert.persisted?

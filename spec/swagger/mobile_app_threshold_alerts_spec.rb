@@ -15,7 +15,7 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
       session_uuid: { type: :string },
       sensor_name: { type: :string, example: 'AirBeam2-PM2.5' },
       threshold_value: { type: :number, format: :float, example: 35.0 },
-      frequency: { type: :integer, description: 'Minimum minutes between alert emails', example: 60 },
+      frequency: { type: :integer, description: 'Hours between alert emails: at most one email per this many hours. The apps send 1 or 24', example: 1 },
       timezone_offset: { type: :integer, description: 'Seconds offset from UTC', example: -18_000 },
     },
   }.freeze
@@ -23,6 +23,11 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
   path '/api/fixed/threshold_alerts' do
     get 'List the current user\'s threshold alerts' do
       tags 'Mobile app: Thresholds'
+      description <<~DESC
+        Only alerts that fire when a reading goes **above** the value. Alerts that
+        fire below a value exist only on `/api/v3/fixed_sessions/{uuid}/threshold_alerts`
+        and never appear here, nor can `DELETE` below remove them.
+      DESC
       security [{ basic_auth: [] }]
       produces 'application/json'
 
@@ -35,7 +40,7 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
         before do
           create(:threshold_alert, user_id: user.id, stream: stream,
                  session_uuid: 'sess-uuid-1', sensor_name: 'AirBeam2-PM2.5',
-                 threshold_value: 35.0, frequency: 60, timezone_offset: -18_000)
+                 threshold_value: 35.0, frequency: 1, timezone_offset: -18_000)
           sign_in user
         end
         run_test!
@@ -59,7 +64,7 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
               sensor_name: { type: :string, example: 'AirBeam2-PM2.5' },
               session_uuid: { type: :string },
               threshold_value: { type: :number, format: :float, example: 35.0 },
-              frequency: { type: :integer, example: 60 },
+              frequency: { type: :integer, description: 'Hours between alert emails (1 or 24)', example: 1 },
               timezone_offset: { type: :integer, example: -18_000 },
             },
           },
@@ -74,7 +79,7 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
         let(:stream) { create(:stream, session: session, sensor_name: 'AirBeam2-PM2.5') }
         let(:body) do
           { data: { sensor_name: 'AirBeam2-PM2.5', session_uuid: 'sess-uuid-2',
-                    threshold_value: 35.0, frequency: 60, timezone_offset: -18_000 } }
+                    threshold_value: 35.0, frequency: 1, timezone_offset: -18_000 } }
         end
         before { stream; sign_in user }
         run_test!

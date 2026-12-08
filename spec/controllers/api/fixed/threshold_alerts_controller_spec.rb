@@ -29,6 +29,7 @@ describe Api::Fixed::ThresholdAlertsController do
         alert = ThresholdAlert.last
         expect(response.status).to eq 201
         expect(response.body).to eq({ id: alert.id }.to_json)
+        expect(alert.direction).to eq('above')
       end
     end
 
@@ -137,6 +138,17 @@ describe Api::Fixed::ThresholdAlertsController do
     end
 
     it do
+      get :index
+
+      expect(json_response).to eq expected_response
+    end
+
+    # Shipped apps match an alert to a stream by sensor_name alone; a below
+    # row here would be read as the stream's above alert.
+    it 'leaves out below alerts' do
+      FactoryBot.create(:threshold_alert, user: user, stream: alert1.stream,
+                        session_uuid: '1', sensor_name: 'PM2.5', direction: 'below')
+
       get :index
 
       expect(json_response).to eq expected_response
