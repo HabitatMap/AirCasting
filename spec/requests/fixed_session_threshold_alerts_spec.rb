@@ -160,6 +160,41 @@ describe 'Threshold alerts on a fixed session' do
       expect(ThresholdAlert.where(stream: pm25).pluck(:direction)).to eq(['above'])
     end
 
+    it 'deletes one direction whose key is left out' do
+      create_alert!(stream: pm25, direction: 'above', threshold_value: 35)
+      create_alert!(stream: pm25, direction: 'below', threshold_value: 5)
+
+      put_alerts([{ sensor_name: 'AirBeam3-PM2.5', below: { threshold_value: 5, frequency: 1 } }])
+
+      expect(response).to have_http_status(:ok)
+      expect(ThresholdAlert.where(stream: pm25).pluck(:direction)).to eq(['below'])
+    end
+
+    it 'clears a stream sent with neither direction, like one left out' do
+      create_alert!(stream: pm25, direction: 'above', threshold_value: 35)
+      create_alert!(stream: pm10, direction: 'above', threshold_value: 50)
+
+      put_alerts(
+        [{ sensor_name: 'AirBeam3-PM2.5' },
+         { sensor_name: 'AirBeam3-PM10', above: { threshold_value: 50, frequency: 1 } }],
+      )
+
+      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body.map { |entry| entry['sensor_name'] }).to eq(['AirBeam3-PM10'])
+      expect(ThresholdAlert.where(stream: pm25)).to be_empty
+    end
+
+    it 'creates only a below alert when only below is sent' do
+      put_alerts([{ sensor_name: 'AirBeam3-PM2.5', below: { threshold_value: 5, frequency: 24 } }])
+
+      expect(response.parsed_body).to eq(
+        [{ 'sensor_name' => 'AirBeam3-PM2.5',
+           'above' => nil,
+           'below' => { 'threshold_value' => 5.0, 'frequency' => 24 } }],
+      )
+      expect(ThresholdAlert.where(stream: pm25).pluck(:direction)).to eq(['below'])
+    end
+
     it 'clears every alert on the session for an empty list' do
       create_alert!(stream: pm25, direction: 'above', threshold_value: 35)
 
@@ -195,6 +230,23 @@ describe 'Threshold alerts on a fixed session' do
         expect(response).to have_http_status(:bad_request)
         expect(field_errors.dig('alerts', '0', 'below', 'threshold_value', 0, 'code')).to eq('too_large')
         expect(ThresholdAlert.count).to eq(0)
+      end
+
+      # Validation runs before any write: one bad entry must not delete the
+      # streams left out of the body, nor update the valid entries.
+      it 'leaves existing alerts untouched when any entry is invalid' do
+        kept = create_alert!(stream: pm10, direction: 'above', threshold_value: 50)
+        unchanged = create_alert!(stream: pm25, direction: 'above', threshold_value: 35)
+
+        put_alerts(
+          [{ sensor_name: 'AirBeam3-PM2.5',
+             above: { threshold_value: 99, frequency: 1 },
+             below: { threshold_value: 100, frequency: 1 } }],
+        )
+
+        expect(response).to have_http_status(:bad_request)
+        expect(ThresholdAlert.pluck(:id)).to contain_exactly(kept.id, unchanged.id)
+        expect(unchanged.reload.threshold_value).to eq(35)
       end
 
       it 'refuses a sensor the session does not have with not_found' do
