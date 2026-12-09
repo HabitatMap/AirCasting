@@ -287,4 +287,73 @@ describe ThresholdAlertsWorker do
       expect_no_email
     end
   end
+
+  # Alerts from /api/v3/stations/{uuid}/threshold_alerts, read from
+  # station_measurements.
+  context 'with a government station' do
+    let(:station) { create(:station, title: 'Bklyn - PS274') }
+    let(:station_stream) { create(:station_stream, station: station, source: station.source) }
+
+    def create_station_alert!(direction: 'above', last_email_at: current_time - 70.minutes)
+      ThresholdAlert.create!(
+        user: user, station_stream: station_stream, direction: direction,
+        threshold_value: 10, frequency: 1, last_email_at: last_email_at,
+        last_check_at: current_time - 10.minutes, timezone_offset: 0,
+        session_uuid: station_stream.uuid, sensor_name: 'Government-PM2.5',
+      )
+    end
+
+    def create_station_reading!(at:, value:)
+      create(:station_measurement, station_stream: station_stream, measured_at: at, value: value)
+    end
+
+    it 'sends the email with the station title and the Government- sensor name' do
+      create_station_alert!
+      create_station_reading!(at: current_time - 20.minutes, value: 20)
+
+      expect { subject.perform }.to have_enqueued_mail(UserMailer, :threshold_exceeded_email)
+        .with(a_hash_including(params: a_hash_including(
+          title: 'Bklyn - PS274', sensor: 'Government-PM2.5', direction: 'above',
+        )))
+    end
+
+    it 'fires a below alert for a reading under the value' do
+      create_station_alert!(direction: 'below')
+      create_station_reading!(at: current_time - 20.minutes, value: 4)
+
+      expect_email
+    end
+
+    it 'does not send for a reading at or past the value the other way' do
+      create_station_alert!
+      create_station_reading!(at: current_time - 20.minutes, value: 10)
+
+      expect_no_email
+    end
+
+    it 'respects the cooldown' do
+      create_station_alert!(last_email_at: current_time - 10.minutes)
+      create_station_reading!(at: current_time - 5.minutes, value: 20)
+
+      expect_no_email
+    end
+
+    # Gov readings arrive hourly and late; a never-emailed alert must still
+    # see one measured before its last check.
+    it 'catches a late reading for an alert that never emailed' do
+      alert = create_station_alert!(last_email_at: nil)
+      alert.update_columns(created_at: current_time - 3.days)
+      create_station_reading!(at: current_time - 3.hours, value: 20)
+
+      expect_email
+    end
+
+    it 'does not send for a reading older than the lookback' do
+      alert = create_station_alert!(last_email_at: nil)
+      alert.update_columns(created_at: current_time - 3.days)
+      create_station_reading!(at: current_time - 2.days, value: 20)
+
+      expect_no_email
+    end
+  end
 end

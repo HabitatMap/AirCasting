@@ -20,15 +20,8 @@ class ThresholdAlertsWorker
     return unless A9n.sidekiq_threshold_exceeded_alerts_enabled
 
     current_time = Time.current
-    # Fixed sessions only. Legacy POST once accepted a mobile session by
-    # accident; none exist in production (2026-12-04) and none are checked.
-    alerts =
-      ThresholdAlert
-        .joins(:user, stream: :session)
-        .where(sessions: { type: 'FixedSession' })
-        .preload(stream: :session)
 
-    alerts.each do |alert|
+    (fixed_session_alerts.to_a + station_alerts.to_a).each do |alert|
       next if was_recently_sent?(alert, current_time)
 
       crossed = threshold_crossed?(alert, current_time)
@@ -44,6 +37,23 @@ class ThresholdAlertsWorker
   end
 
   private
+
+  # Fixed sessions only. Legacy POST once accepted a mobile session by
+  # accident; none exist in production (2026-12-04) and none are checked.
+  def fixed_session_alerts
+    ThresholdAlert
+      .joins(:user, stream: :session)
+      .where(sessions: { type: 'FixedSession' })
+      .preload(stream: :session)
+  end
+
+  # Government stations, from /api/v3/stations/{uuid}/threshold_alerts.
+  def station_alerts
+    ThresholdAlert
+      .joins(:user)
+      .on_station_streams
+      .preload(station_stream: %i[station stream_configuration])
+  end
 
   def was_recently_sent?(alert, current_time)
     return false unless alert.last_email_at
@@ -61,21 +71,43 @@ class ThresholdAlertsWorker
     ].max
     comparison = alert.below? ? 'value < ?' : 'value > ?'
 
-    FixedMeasurement
-      .where(stream_id: alert.stream_id)
-      .where('time_with_time_zone >= ?', time_to_compare)
+    readings_since(alert, time_to_compare)
       .where(comparison, alert.threshold_value)
       .exists?
   end
 
+  # Both columns hold the real instant (timestamptz), and both tables are
+  # indexed on (stream, time).
+  def readings_since(alert, time)
+    if alert.station_stream_id
+      StationMeasurement
+        .where(station_stream_id: alert.station_stream_id)
+        .where('measured_at >= ?', time)
+    else
+      FixedMeasurement
+        .where(stream_id: alert.stream_id)
+        .where('time_with_time_zone >= ?', time)
+    end
+  end
+
   def send_email(alert)
-    user = alert.user
-    title = alert.stream.session.title
-    sensor = alert.stream.sensor_name
+    title, sensor = title_and_sensor(alert)
 
     UserMailer
-      .with(user: user, title: title, sensor: sensor, direction: alert.direction)
+      .with(user: alert.user, title: title, sensor: sensor, direction: alert.direction)
       .threshold_exceeded_email
       .deliver_later
+  end
+
+  # A station stream is named as the explore endpoints name it
+  # (`Government-PM2.5`), consistent with AirBeam sensor names in the subject.
+  def title_and_sensor(alert)
+    station_stream = alert.station_stream
+    return [alert.stream.session.title, alert.stream.sensor_name] unless station_stream
+
+    [
+      station_stream.station&.title || station_stream.title,
+      ::Explore::GovStationQuery.sensor_name(station_stream.stream_configuration.measurement_type),
+    ]
   end
 end
