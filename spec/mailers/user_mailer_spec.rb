@@ -38,6 +38,29 @@ describe UserMailer do
         expect(part.body.to_s).to include('Backyard')
       end
     end
+
+    it 'says exceeded when no direction is given (jobs enqueued before below alerts)' do
+      expect(mail.subject).to eq('AirBeam-PM2.5 Threshold Exceeded')
+      mail.parts.each { |part| expect(part.body.to_s).to include('exceeded') }
+    end
+
+    context 'for a below alert' do
+      let(:mail) do
+        described_class
+          .with(user: user, title: 'Backyard', sensor: 'AirBeam-PM2.5', direction: 'below')
+          .threshold_exceeded_email
+      end
+
+      include_examples 'a multipart mail'
+
+      it 'says dropped below in the subject and both parts' do
+        expect(mail.subject).to eq('AirBeam-PM2.5 Dropped Below Threshold')
+        mail.parts.each do |part|
+          expect(part.body.to_s).to include('dropped below')
+          expect(part.body.to_s).not_to include('exceeded')
+        end
+      end
+    end
   end
 
   describe '#session_stopped_email' do

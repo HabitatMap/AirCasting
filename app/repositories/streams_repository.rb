@@ -29,6 +29,12 @@ class StreamsRepository
       .find_by(sessions: { uuid: session_uuid }, sensor_name: sensor_name)
   end
 
+  def find_fixed_by_session_uuid_and_sensor_name(session_uuid:, sensor_name:)
+    Stream
+      .joins(:session)
+      .find_by(sessions: { uuid: session_uuid, type: 'FixedSession' }, sensor_name: sensor_name)
+  end
+
   def create!(params:)
     Stream.create!(params)
   end

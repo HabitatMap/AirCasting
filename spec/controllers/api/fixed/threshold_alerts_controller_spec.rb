@@ -29,6 +29,35 @@ describe Api::Fixed::ThresholdAlertsController do
         alert = ThresholdAlert.last
         expect(response.status).to eq 201
         expect(response.body).to eq({ id: alert.id }.to_json)
+        expect(alert.direction).to eq('above')
+      end
+    end
+
+    context 'with a mobile session' do
+      it 'refuses it with 400 and creates nothing' do
+        session = create_session!(uuid: uuid, type: 'MobileSession')
+        create_stream!(session: session, sensor_name: 'PM2.5')
+
+        post :create,
+             params: { data: { sensor_name: 'PM2.5', session_uuid: uuid, threshold_value: 15.0,
+                               frequency: 1, timezone_offset: timezone_offset } },
+             format: :json
+
+        expect(response.status).to eq 400
+        expect(json_response).to eq('session_uuid' => ['fixed session not found'])
+        expect(ThresholdAlert.count).to eq 0
+      end
+    end
+
+    context 'with an unknown session' do
+      it 'answers 400, not 500' do
+        post :create,
+             params: { data: { sensor_name: 'PM2.5', session_uuid: 'nope', threshold_value: 15.0,
+                               frequency: 1, timezone_offset: timezone_offset } },
+             format: :json
+
+        expect(response.status).to eq 400
+        expect(json_response).to eq('session_uuid' => ['fixed session not found'])
       end
     end
 
@@ -137,6 +166,17 @@ describe Api::Fixed::ThresholdAlertsController do
     end
 
     it do
+      get :index
+
+      expect(json_response).to eq expected_response
+    end
+
+    # Shipped apps match an alert to a stream by sensor_name alone; a below
+    # row here would be read as the stream's above alert.
+    it 'leaves out below alerts' do
+      FactoryBot.create(:threshold_alert, user: user, stream: alert1.stream,
+                        session_uuid: '1', sensor_name: 'PM2.5', direction: 'below')
+
       get :index
 
       expect(json_response).to eq expected_response

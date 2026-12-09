@@ -12,12 +12,22 @@ class UserMailer < ApplicationMailer
     mail(to: params[:email], subject: 'Exported AirCasting Sessions')
   end
 
+  # `direction` is 'above' or 'below'; absent means 'above', which is what a
+  # job enqueued before the 'below' alerts existed carries.
   def threshold_exceeded_email
     user = params[:user]
     @title = params[:title]
     @sensor = params[:sensor]
+    @below = params[:direction].to_s == 'below'
 
-    mail(to: user.email, subject: "#{@sensor} Threshold Exceeded")
+    subject =
+      if @below
+        "#{@sensor} Dropped Below Threshold"
+      else
+        "#{@sensor} Threshold Exceeded"
+      end
+
+    mail(to: user.email, subject: subject)
   end
 
   def account_delete_email(email, code)

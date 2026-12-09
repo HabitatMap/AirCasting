@@ -1,6 +1,7 @@
 require 'swagger_helper'
 
-# Mobile apps (iOS/Android): threshold (push-notification) alerts. Token auth.
+# Mobile apps (iOS/Android): legacy threshold (email) alerts. Token auth.
+# Deprecated: replaced by /api/v3/{fixed_sessions,stations}/{uuid}/threshold_alerts.
 RSpec.describe 'Mobile app — threshold alerts', type: :request do
   # These endpoints accept HTTP Basic only: user token as the username, a
   # literal `X` as the password. The examples sign in through warden, so this
@@ -15,14 +16,24 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
       session_uuid: { type: :string },
       sensor_name: { type: :string, example: 'AirBeam2-PM2.5' },
       threshold_value: { type: :number, format: :float, example: 35.0 },
-      frequency: { type: :integer, description: 'Minimum minutes between alert emails', example: 60 },
+      frequency: { type: :integer, description: 'Hours between alert emails: at most one email per this many hours. The apps send 1 or 24', example: 1 },
       timezone_offset: { type: :integer, description: 'Seconds offset from UTC', example: -18_000 },
     },
   }.freeze
 
   path '/api/fixed/threshold_alerts' do
     get 'List the current user\'s threshold alerts' do
-      tags 'Mobile app: Thresholds'
+      tags 'Mobile app: Threshold alerts [DEPRECATED]'
+      deprecated true
+      description <<~DESC
+        Replaced by `GET /api/v3/fixed_sessions/{uuid}/threshold_alerts` and
+        `GET /api/v3/stations/{uuid}/threshold_alerts`; kept for shipped apps.
+
+        Only alerts that fire when a reading goes **above** the value, on AirBeam
+        fixed sessions. Alerts that fire below a value, and alerts on government
+        stations, exist only on `/api/v3` and never appear here, nor can `DELETE`
+        below remove them.
+      DESC
       security [{ basic_auth: [] }]
       produces 'application/json'
 
@@ -30,12 +41,12 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
         schema type: :array, items: ALERT_SCHEMA
 
         let(:user) { create(:user) }
-        let(:session) { create(:mobile_session, user: user, uuid: 'sess-uuid-1') }
-        let(:stream) { create(:stream, session: session, sensor_name: 'AirBeam2-PM2.5') }
+        let(:session) { create(:fixed_session, user: user, uuid: 'sess-uuid-1') }
+        let(:stream) { create(:stream, :fixed, session: session, sensor_name: 'AirBeam2-PM2.5') }
         before do
           create(:threshold_alert, user_id: user.id, stream: stream,
                  session_uuid: 'sess-uuid-1', sensor_name: 'AirBeam2-PM2.5',
-                 threshold_value: 35.0, frequency: 60, timezone_offset: -18_000)
+                 threshold_value: 35.0, frequency: 1, timezone_offset: -18_000)
           sign_in user
         end
         run_test!
@@ -43,7 +54,16 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
     end
 
     post 'Create a threshold alert' do
-      tags 'Mobile app: Thresholds'
+      tags 'Mobile app: Threshold alerts [DEPRECATED]'
+      deprecated true
+      description <<~DESC
+        Replaced by `PUT /api/v3/fixed_sessions/{uuid}/threshold_alerts`; kept for
+        shipped apps.
+
+        Creates an alert that fires **above** the value, on a **fixed** session's
+        stream. A mobile or unknown `session_uuid` answers `400`
+        `{"session_uuid": ["fixed session not found"]}`.
+      DESC
       security [{ basic_auth: [] }]
       consumes 'application/json'
       produces 'application/json'
@@ -59,7 +79,7 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
               sensor_name: { type: :string, example: 'AirBeam2-PM2.5' },
               session_uuid: { type: :string },
               threshold_value: { type: :number, format: :float, example: 35.0 },
-              frequency: { type: :integer, example: 60 },
+              frequency: { type: :integer, description: 'Hours between alert emails (1 or 24)', example: 1 },
               timezone_offset: { type: :integer, example: -18_000 },
             },
           },
@@ -70,11 +90,11 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
         schema type: :object, required: %w[id], properties: { id: { type: :integer } }
 
         let(:user) { create(:user) }
-        let(:session) { create(:mobile_session, user: user, uuid: 'sess-uuid-2') }
-        let(:stream) { create(:stream, session: session, sensor_name: 'AirBeam2-PM2.5') }
+        let(:session) { create(:fixed_session, user: user, uuid: 'sess-uuid-2') }
+        let(:stream) { create(:stream, :fixed, session: session, sensor_name: 'AirBeam2-PM2.5') }
         let(:body) do
           { data: { sensor_name: 'AirBeam2-PM2.5', session_uuid: 'sess-uuid-2',
-                    threshold_value: 35.0, frequency: 60, timezone_offset: -18_000 } }
+                    threshold_value: 35.0, frequency: 1, timezone_offset: -18_000 } }
         end
         before { stream; sign_in user }
         run_test!
@@ -92,7 +112,13 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
 
   path '/api/fixed/threshold_alerts/{id}' do
     delete 'Delete a threshold alert' do
-      tags 'Mobile app: Thresholds'
+      tags 'Mobile app: Threshold alerts [DEPRECATED]'
+      deprecated true
+      description <<~DESC
+        Replaced by `PUT /api/v3/fixed_sessions/{uuid}/threshold_alerts`, which
+        deletes whatever the body leaves out; kept for shipped apps. Deletes only
+        `above` alerts on AirBeam fixed sessions; any other id answers `401`.
+      DESC
       security [{ basic_auth: [] }]
       produces 'application/json'
 
@@ -100,8 +126,8 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
 
       response '204', 'deleted' do
         let(:user) { create(:user) }
-        let(:session) { create(:mobile_session, user: user, uuid: 'sess-uuid-3') }
-        let(:stream) { create(:stream, session: session) }
+        let(:session) { create(:fixed_session, user: user, uuid: 'sess-uuid-3') }
+        let(:stream) { create(:stream, :fixed, session: session) }
         let(:alert) { create(:threshold_alert, user_id: user.id, stream: stream) }
         let(:id) { alert.id }
         before { sign_in user }
