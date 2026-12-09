@@ -103,6 +103,23 @@ describe 'Threshold alerts on a fixed session' do
       expect(response).to have_http_status(:unauthorized)
       expect(response.parsed_body['error_code']).to eq('unauthorized')
     end
+
+    # Write paths keep sensor names unique per session, but the legacy
+    # find-or-create has no unique index behind it (a race can duplicate a name)
+    # and old data predates the checks. Alerts on every stream stay visible.
+    it 'lists alerts on both streams of a duplicated sensor name' do
+      twin = create(:stream, :fixed, session: session_record, sensor_name: 'AirBeam3-PM2.5')
+      create_alert!(stream: pm25, direction: 'above', threshold_value: 35)
+      create_alert!(stream: twin, direction: 'below', threshold_value: 5)
+
+      get alerts_path, headers: headers
+
+      expect(response.parsed_body).to eq(
+        [{ 'sensor_name' => 'AirBeam3-PM2.5',
+           'above' => { 'threshold_value' => 35.0, 'frequency' => 1 },
+           'below' => { 'threshold_value' => 5.0, 'frequency' => 1 } }],
+      )
+    end
   end
 
   describe 'PUT' do

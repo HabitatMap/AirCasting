@@ -1,16 +1,17 @@
 module Api
-  # The complete set of the caller's threshold alerts on one fixed session —
-  # one entry per stream, each with an optional `above` and `below` alert.
+  # The complete set of the caller's threshold alerts on one fixed session or
+  # government station — one entry per stream, each with an optional `above`
+  # and `below` alert.
   #
-  # Validated against the session (`option :session`) so an unknown stream is a
-  # field error with a code, like every other shape problem, rather than a
-  # separate failure path in the service.
+  # Validated against the target (`option :target`, a ThresholdAlerts::Target)
+  # so an unknown stream is a field error with a code, like every other shape
+  # problem, rather than a separate failure path in the service.
   class ReplaceThresholdAlertsContract < Dry::Validation::Contract
     # Hours between emails. The only two values either shipped app ever sent,
     # and what the new app offers.
     FREQUENCIES = [1, 24].freeze
 
-    option :session
+    option :target
 
     params do
       required(:alerts).array(:hash) do
@@ -27,7 +28,7 @@ module Api
     end
 
     rule(:alerts) do
-      known = session.streams.pluck(:sensor_name).to_set
+      known = target.ids_by_name.keys.to_set
       seen = {}
 
       value.each_with_index do |alert, i|
@@ -45,7 +46,7 @@ module Api
 
         unless known.include?(name)
           key([:alerts, i, :sensor_name]).failure(
-            text: "this session has no '#{name}' stream",
+            text: "this #{target.noun} has no '#{name}' stream",
             code: 'not_found',
             params: { sensor_name: name },
           )
