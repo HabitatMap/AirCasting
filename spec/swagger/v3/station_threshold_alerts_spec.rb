@@ -18,7 +18,7 @@ RSpec.describe 'Station Threshold Alerts', type: :request do
                            '`/api/v3/explore/stations/{uuid}` give it'
 
     get "[ALPHA] The caller's threshold alerts on a government station" do
-      tags 'Mobile app: Thresholds'
+      tags 'Mobile app: Threshold alerts'
       produces 'application/json'
       description <<~DESC
         Same response as `GET /api/v3/fixed_sessions/{uuid}/threshold_alerts`, on a
@@ -64,7 +64,7 @@ RSpec.describe 'Station Threshold Alerts', type: :request do
     end
 
     put "[ALPHA] Replace the caller's threshold alerts on a government station" do
-      tags 'Mobile app: Thresholds'
+      tags 'Mobile app: Threshold alerts'
       consumes 'application/json'
       produces 'application/json'
       description <<~DESC

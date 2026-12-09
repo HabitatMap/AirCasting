@@ -7,18 +7,18 @@
 
 | Method | Endpoint | Description | iOS | Android |
 |--------|----------|-------------|:---:|:-------:|
-| DELETE | `/api/fixed/threshold_alerts/{id}` | Delete a threshold alert. `above` alerts only: a `below` id answers 401, as for another user's alert | ✓ | ✓ |
+| DELETE | `/api/fixed/threshold_alerts/{id}` | **Deprecated**, kept for shipped apps; replaced by `PUT /api/v3/{fixed_sessions,stations}/{uuid}/threshold_alerts`. Delete a threshold alert. `above` alerts only: a `below` id answers 401, as for another user's alert | ✓ | ✓ |
 | GET | `/api/fixed/active/sessions.json` | Get active fixed sessions in a bounding box | ✓ | ✓ |
 | GET | `/api/fixed/sessions/{id}.json` | Get a stream for a specific fixed session | — | ✓ |
 | GET | `/api/fixed/sessions/{id}/streams.json` | Get all streams (and measurements) for a fixed session | ✓ | ✓ |
 | GET | `/api/fixed/streams/{id}.json` | Get a single stream with measurements | ✓ | — |
-| GET | `/api/fixed/threshold_alerts` | Fetch the user's threshold alerts. `above` only, AirBeam/legacy streams only: shipped apps match by `sensor_name` alone and would show a `below` row as the stream's alert; government station alerts belong to no session they know | ✓ | ✓ |
+| GET | `/api/fixed/threshold_alerts` | **Deprecated**, kept for shipped apps; replaced by `GET /api/v3/{fixed_sessions,stations}/{uuid}/threshold_alerts`. Fetch the user's threshold alerts. `above` only, AirBeam/legacy streams only: shipped apps match by `sensor_name` alone and would show a `below` row as the stream's alert; government station alerts belong to no session they know | ✓ | ✓ |
 | GET | `/api/realtime/sync_measurements.json` | Fetch new measurements since a timestamp | ✓ | ✓ |
 | GET | `/api/sessions/export_by_uuid.json` | Export / share session via email | ✓ | ✓ |
 | GET | `/api/user.json` | Sign in (HTTP Basic Auth) | ✓ | ✓ |
 | GET | `/api/user/sessions/empty.json` | Download session metadata (without measurements) | ✓ | ✓ |
 | GET | `/api/user/sessions/empty.json?stream_measurements=true` | Download full session with measurements | ✓ | ✓ |
-| POST | `/api/fixed/threshold_alerts` | Create an `above` threshold alert on a **fixed** session's stream; a mobile or unknown `session_uuid` answers 400 `{session_uuid: ["fixed session not found"]}`. `frequency` is a cooldown in hours (1 or 24) | ✓ | ✓ |
+| POST | `/api/fixed/threshold_alerts` | **Deprecated**, kept for shipped apps; replaced by `PUT /api/v3/{fixed_sessions,stations}/{uuid}/threshold_alerts`. Create an `above` threshold alert on a **fixed** session's stream; a mobile or unknown `session_uuid` answers 400 `{session_uuid: ["fixed session not found"]}`. `frequency` is a cooldown in hours (1 or 24) | ✓ | ✓ |
 | POST | `/api/realtime/measurements` | Upload fixed measurements (gzip + base64) | ✓ | ✓ |
 | POST | `/api/realtime/sessions.json` | Create a new fixed WiFi session | ✓ | ✓ |
 | POST | `/api/sessions` | Upload / create a mobile session | ✓ | ✓ |

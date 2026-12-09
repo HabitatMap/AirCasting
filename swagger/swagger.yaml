@@ -50,8 +50,14 @@ tags:
   description: Public map of active AirBeam fixed sessions and government stations
     together, clustered on the server.
 - name: 'Mobile app: Thresholds'
-  description: 'The default colour-scale bands for every measurement AirCasting serves.
-    Also the threshold (push-notification) alerts: list, create, delete.'
+  description: The default colour-scale bands for every measurement AirCasting serves.
+- name: 'Mobile app: Threshold alerts'
+  description: 'Emails when a reading goes above or drops below a value, on `/api/v3`:
+    read and replace the caller''s alerts on one AirBeam fixed session or one government
+    station.'
+- name: 'Mobile app: Threshold alerts [DEPRECATED]'
+  description: 'Legacy list, create and delete of `above` alerts on AirBeam fixed
+    sessions. Replaced by *Mobile app: Threshold alerts*.'
 - name: 'Mobile app: Export & sharing'
   description: Email a CSV export of one session — AirBeam mobile or AirBeam fixed.
 - name: 'Mobile app: App configuration'
@@ -2713,11 +2719,16 @@ paths:
     get:
       summary: List the current user's threshold alerts
       tags:
-      - 'Mobile app: Thresholds'
+      - 'Mobile app: Threshold alerts [DEPRECATED]'
+      deprecated: true
       description: |
-        Only alerts that fire when a reading goes **above** the value. Alerts that
-        fire below a value exist only on `/api/v3/fixed_sessions/{uuid}/threshold_alerts`
-        and never appear here, nor can `DELETE` below remove them.
+        Replaced by `GET /api/v3/fixed_sessions/{uuid}/threshold_alerts` and
+        `GET /api/v3/stations/{uuid}/threshold_alerts`; kept for shipped apps.
+
+        Only alerts that fire when a reading goes **above** the value, on AirBeam
+        fixed sessions. Alerts that fire below a value, and alerts on government
+        stations, exist only on `/api/v3` and never appear here, nor can `DELETE`
+        below remove them.
       security:
       - basic_auth: []
       responses:
@@ -2760,8 +2771,12 @@ paths:
     post:
       summary: Create a threshold alert
       tags:
-      - 'Mobile app: Thresholds'
+      - 'Mobile app: Threshold alerts [DEPRECATED]'
+      deprecated: true
       description: |
+        Replaced by `PUT /api/v3/fixed_sessions/{uuid}/threshold_alerts`; kept for
+        shipped apps.
+
         Creates an alert that fires **above** the value, on a **fixed** session's
         stream. A mobile or unknown `session_uuid` answers `400`
         `{"session_uuid": ["fixed session not found"]}`.
@@ -2831,7 +2846,12 @@ paths:
     delete:
       summary: Delete a threshold alert
       tags:
-      - 'Mobile app: Thresholds'
+      - 'Mobile app: Threshold alerts [DEPRECATED]'
+      deprecated: true
+      description: |
+        Replaced by `PUT /api/v3/fixed_sessions/{uuid}/threshold_alerts`, which
+        deletes whatever the body leaves out; kept for shipped apps. Deletes only
+        `above` alerts on AirBeam fixed sessions; any other id answers `401`.
       security:
       - basic_auth: []
       parameters:
@@ -4349,7 +4369,7 @@ paths:
     get:
       summary: "[ALPHA] The caller's threshold alerts on a fixed session"
       tags:
-      - 'Mobile app: Thresholds'
+      - 'Mobile app: Threshold alerts'
       description: |
         One entry per stream that has at least one alert, sorted by `sensor_name`.
         Streams with no alert are absent. Only the caller's alerts are returned.
@@ -4450,7 +4470,7 @@ paths:
     put:
       summary: "[ALPHA] Replace the caller's threshold alerts on a fixed session"
       tags:
-      - 'Mobile app: Thresholds'
+      - 'Mobile app: Threshold alerts'
       description: |
         **Full replace.** The body is the complete set of the caller's alerts on
         this session. A stream left out of `alerts`, or a direction sent as `null`
@@ -8819,7 +8839,7 @@ paths:
     get:
       summary: "[ALPHA] The caller's threshold alerts on a government station"
       tags:
-      - 'Mobile app: Thresholds'
+      - 'Mobile app: Threshold alerts'
       description: |
         Same response as `GET /api/v3/fixed_sessions/{uuid}/threshold_alerts`, on a
         government station. Streams are named as on `/api/v3/explore/stations/{uuid}`:
@@ -8920,7 +8940,7 @@ paths:
     put:
       summary: "[ALPHA] Replace the caller's threshold alerts on a government station"
       tags:
-      - 'Mobile app: Thresholds'
+      - 'Mobile app: Threshold alerts'
       description: |
         **Full replace**, exactly as `PUT /api/v3/fixed_sessions/{uuid}/threshold_alerts`:
         the body is the complete set of the caller's alerts on this station; a stream or

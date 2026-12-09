@@ -1,6 +1,7 @@
 require 'swagger_helper'
 
-# Mobile apps (iOS/Android): threshold (push-notification) alerts. Token auth.
+# Mobile apps (iOS/Android): legacy threshold (email) alerts. Token auth.
+# Deprecated: replaced by /api/v3/{fixed_sessions,stations}/{uuid}/threshold_alerts.
 RSpec.describe 'Mobile app — threshold alerts', type: :request do
   # These endpoints accept HTTP Basic only: user token as the username, a
   # literal `X` as the password. The examples sign in through warden, so this
@@ -22,11 +23,16 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
 
   path '/api/fixed/threshold_alerts' do
     get 'List the current user\'s threshold alerts' do
-      tags 'Mobile app: Thresholds'
+      tags 'Mobile app: Threshold alerts [DEPRECATED]'
+      deprecated true
       description <<~DESC
-        Only alerts that fire when a reading goes **above** the value. Alerts that
-        fire below a value exist only on `/api/v3/fixed_sessions/{uuid}/threshold_alerts`
-        and never appear here, nor can `DELETE` below remove them.
+        Replaced by `GET /api/v3/fixed_sessions/{uuid}/threshold_alerts` and
+        `GET /api/v3/stations/{uuid}/threshold_alerts`; kept for shipped apps.
+
+        Only alerts that fire when a reading goes **above** the value, on AirBeam
+        fixed sessions. Alerts that fire below a value, and alerts on government
+        stations, exist only on `/api/v3` and never appear here, nor can `DELETE`
+        below remove them.
       DESC
       security [{ basic_auth: [] }]
       produces 'application/json'
@@ -48,8 +54,12 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
     end
 
     post 'Create a threshold alert' do
-      tags 'Mobile app: Thresholds'
+      tags 'Mobile app: Threshold alerts [DEPRECATED]'
+      deprecated true
       description <<~DESC
+        Replaced by `PUT /api/v3/fixed_sessions/{uuid}/threshold_alerts`; kept for
+        shipped apps.
+
         Creates an alert that fires **above** the value, on a **fixed** session's
         stream. A mobile or unknown `session_uuid` answers `400`
         `{"session_uuid": ["fixed session not found"]}`.
@@ -102,7 +112,13 @@ RSpec.describe 'Mobile app — threshold alerts', type: :request do
 
   path '/api/fixed/threshold_alerts/{id}' do
     delete 'Delete a threshold alert' do
-      tags 'Mobile app: Thresholds'
+      tags 'Mobile app: Threshold alerts [DEPRECATED]'
+      deprecated true
+      description <<~DESC
+        Replaced by `PUT /api/v3/fixed_sessions/{uuid}/threshold_alerts`, which
+        deletes whatever the body leaves out; kept for shipped apps. Deletes only
+        `above` alerts on AirBeam fixed sessions; any other id answers `401`.
+      DESC
       security [{ basic_auth: [] }]
       produces 'application/json'
 

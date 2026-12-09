@@ -8,7 +8,7 @@ RSpec.describe 'Fixed Session Threshold Alerts', type: :request do
     parameter name: :uuid, in: :path, type: :string, required: true
 
     get "[ALPHA] The caller's threshold alerts on a fixed session" do
-      tags 'Mobile app: Thresholds'
+      tags 'Mobile app: Threshold alerts'
       produces 'application/json'
       description <<~DESC
         One entry per stream that has at least one alert, sorted by `sensor_name`.
@@ -66,7 +66,7 @@ RSpec.describe 'Fixed Session Threshold Alerts', type: :request do
     end
 
     put "[ALPHA] Replace the caller's threshold alerts on a fixed session" do
-      tags 'Mobile app: Thresholds'
+      tags 'Mobile app: Threshold alerts'
       consumes 'application/json'
       produces 'application/json'
       description <<~DESC

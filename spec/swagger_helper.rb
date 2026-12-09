@@ -164,8 +164,13 @@ RSpec.configure do |config|
         { name: 'Mobile app: Explore map',
           description: 'Public map of active AirBeam fixed sessions and government stations together, clustered on the server.' },
         { name: 'Mobile app: Thresholds',
-          description: 'The default colour-scale bands for every measurement AirCasting serves. ' \
-                       'Also the threshold (push-notification) alerts: list, create, delete.' },
+          description: 'The default colour-scale bands for every measurement AirCasting serves.' },
+        { name: 'Mobile app: Threshold alerts',
+          description: 'Emails when a reading goes above or drops below a value, on `/api/v3`: read and ' \
+                       'replace the caller\'s alerts on one AirBeam fixed session or one government station.' },
+        { name: 'Mobile app: Threshold alerts [DEPRECATED]',
+          description: 'Legacy list, create and delete of `above` alerts on AirBeam fixed sessions. ' \
+                       'Replaced by *Mobile app: Threshold alerts*.' },
         { name: 'Mobile app: Export & sharing',
           description: 'Email a CSV export of one session — AirBeam mobile or AirBeam fixed.' },
         { name: 'Mobile app: App configuration',
