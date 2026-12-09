@@ -18,8 +18,7 @@ module Explore
       government(uuid) || airbeam(uuid)
     end
 
-    private
-
+    # Government only — the streams behind /api/v3/stations/{uuid}/threshold_alerts.
     # `stations.uuid` is a typed uuid column, so Postgres raises on a malformed
     # literal instead of answering no rows — skip the probe entirely.
     def government(uuid)
@@ -46,6 +45,8 @@ module Explore
         )
       end
     end
+
+    private
 
     # LOWER(uuid) matches index_sessions_on_lower_uuid, the unique one — see
     # Explore::AirbeamStationQuery#scope. `last_measurement_at` is session-wide

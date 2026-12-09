@@ -149,6 +149,12 @@ Rails.application.routes.draw do
         get 'threshold_alerts', to: 'fixed_sessions/threshold_alerts#show'
         put 'threshold_alerts', to: 'fixed_sessions/threshold_alerts#update'
       end
+      # A government station, by `stations.uuid` — the uuid the explore
+      # endpoints hand out.
+      resources :stations, only: [], param: :uuid do
+        get 'threshold_alerts', to: 'stations/threshold_alerts#show'
+        put 'threshold_alerts', to: 'stations/threshold_alerts#update'
+      end
       resources :mobile_sessions, only: %i[index show create destroy], param: :uuid do
         patch '/', action: :update, on: :member
         post 'finish', action: :finish, on: :member

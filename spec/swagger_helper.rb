@@ -69,6 +69,37 @@ ERROR_FIELDS_SCHEMA = {
   DESC
 }.freeze
 
+# One entry of the threshold alerts request and response — shared by the
+# fixed session and government station endpoints, which take and return the
+# same shape. Here because rswag spec constants leak to the top level.
+THRESHOLD_ALERT_RULE_SCHEMA = {
+  type: :object,
+  nullable: true,
+  required: %w[threshold_value frequency],
+  properties: {
+    threshold_value: { type: :number, format: :float, example: 35.0 },
+    frequency: {
+      type: :integer, enum: [1, 24], example: 1,
+      description: 'Cooldown in hours: at most one email per this many hours. ' \
+                   'Not an averaging window.'
+    }
+  }
+}.freeze
+
+THRESHOLD_ALERT_ENTRY_SCHEMA = {
+  type: :object,
+  required: %w[sensor_name above below],
+  properties: {
+    sensor_name: { type: :string, example: 'AirBeam3-PM2.5' },
+    above: THRESHOLD_ALERT_RULE_SCHEMA.merge(
+      description: 'Email when a reading goes above `threshold_value`. `null` = no alert.'
+    ),
+    below: THRESHOLD_ALERT_RULE_SCHEMA.merge(
+      description: 'Email when a reading drops below `threshold_value`. `null` = no alert.'
+    )
+  }
+}.freeze
+
 RSpec.configure do |config|
   config.openapi_root = Rails.root.join('swagger').to_s
 

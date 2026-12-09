@@ -1,38 +1,9 @@
 require 'swagger_helper'
 
-# The caller's threshold alerts on one fixed session, both directions, as one
-# document. Replaces /api/fixed/threshold_alerts for apps that know about
+# The caller's threshold alerts on one fixed session, both directions at
+# once. Replaces /api/fixed/threshold_alerts for apps that know about
 # 'below' alerts; the legacy endpoints keep working and see only 'above'.
 RSpec.describe 'Fixed Session Threshold Alerts', type: :request do
-  # rswag spec constants leak to the top level — keep the names unique.
-  THRESHOLD_ALERT_RULE_SCHEMA = {
-    type: :object,
-    nullable: true,
-    required: %w[threshold_value frequency],
-    properties: {
-      threshold_value: { type: :number, format: :float, example: 35.0 },
-      frequency: {
-        type: :integer, enum: [1, 24], example: 1,
-        description: 'Cooldown in hours: at most one email per this many hours. ' \
-                     'Not an averaging window.'
-      }
-    }
-  }.freeze
-
-  THRESHOLD_ALERT_ENTRY_SCHEMA = {
-    type: :object,
-    required: %w[sensor_name above below],
-    properties: {
-      sensor_name: { type: :string, example: 'AirBeam3-PM2.5' },
-      above: THRESHOLD_ALERT_RULE_SCHEMA.merge(
-        description: 'Email when a reading goes above `threshold_value`. `null` = no alert.'
-      ),
-      below: THRESHOLD_ALERT_RULE_SCHEMA.merge(
-        description: 'Email when a reading drops below `threshold_value`. `null` = no alert.'
-      )
-    }
-  }.freeze
-
   path '/api/v3/fixed_sessions/{uuid}/threshold_alerts' do
     parameter name: :uuid, in: :path, type: :string, required: true
 
