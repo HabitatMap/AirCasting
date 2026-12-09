@@ -63,6 +63,26 @@ RSpec.describe FixedSessions::Creator do
       expect(TimeZoneFinderWrapper.instance).not_to have_received(:time_zone_at)
     end
 
+    describe 'start and end times' do
+      around { |example| travel_to(Time.utc(2026, 11, 18, 14, 44, 0, 800_000)) { example.run } }
+
+      it 'stores the session time zone wall clock, west of UTC' do
+        creator.call(data: valid_params, user: user)
+        session = FixedSession.last
+
+        expect(session.start_time_local).to eq(Time.utc(2026, 11, 18, 9, 44, 0))
+        expect(session.end_time_local).to eq(Time.utc(2026, 11, 18, 9, 44, 0))
+      end
+
+      it 'stores the session time zone wall clock, east of UTC' do
+        creator.call(data: valid_params.merge(time_zone: 'Europe/Warsaw'), user: user)
+        session = FixedSession.last
+
+        expect(session.start_time_local).to eq(Time.utc(2026, 11, 18, 15, 44, 0))
+        expect(session.end_time_local).to eq(Time.utc(2026, 11, 18, 15, 44, 0))
+      end
+    end
+
     it 'creates a Device and links it to the session' do
       expect { creator.call(data: valid_params, user: user) }
         .to change(Device, :count).by(1)
