@@ -1089,6 +1089,10 @@ paths:
                     send_emails:
                       type: boolean
                       nullable: true
+                    session_stopped_alert:
+                      type: boolean
+                      description: Defaults to false when omitted. Android and KMP
+                        send `true`.
         required: true
     patch:
       summary: Update the account (email, profile name, password)

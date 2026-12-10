@@ -20,7 +20,7 @@ module Api
     end
 
     def create
-      user = User.new(user_params.to_unsafe_hash)
+      user = User.new(user_params)
 
       if user.save
         respond_with user, location: api_user_url
@@ -35,7 +35,7 @@ module Api
       result =
         Api::UpdateUserAccount.new(
           user: current_user,
-          params: account_params,
+          params: account_params
         ).call
 
       if result.success?
@@ -46,7 +46,7 @@ module Api
         render_validation_error(
           result.errors,
           message: 'Account could not be updated',
-          status: :unprocessable_entity,
+          status: :unprocessable_entity
         )
       end
     end
@@ -78,20 +78,19 @@ module Api
       end
     end
 
-    def user_params
-      params.require(:user).permit!
-    end
-
     private
 
-    # Explicitly *not* `user_params`. That one is `permit!`, which on an update
-    # would accept `authentication_token` — the value AirBeams hold in EEPROM
-    # and send as their HTTP Basic username, with no way to refresh it short of
-    # re-pairing each device over BLE — and `admin`.
-    # `fetch`, not `require`: a body with an empty or missing `user` is a client
-    # bug worth a readable 422 from the service, not the bare 400 `require`
-    # raises. A `user` that is a scalar rather than an object has no `permit`
-    # and would 500, so it takes the same route as an empty one.
+    def user_params
+      params.require(:user).permit(
+        :username,
+        :email,
+        :password,
+        :password_confirmation,
+        :send_emails,
+        :session_stopped_alert
+      )
+    end
+
     def account_params
       user = params[:user]
       return ActionController::Parameters.new.permit! unless user.is_a?(ActionController::Parameters)
@@ -99,30 +98,11 @@ module Api
       user.permit(:username, :email, :password, :password_confirmation, :current_password)
     end
 
-    # The one endpoint whose error body is read by shipped builds, so the one
-    # that cannot simply move to the envelope.
-    #
-    # Android decodes this into `CreateAccountErrorResponse(email, password,
-    # username)` with Gson and puts each list straight under the matching form
-    # field; iOS decodes `username`/`email` and tests the string for the exact
-    # substring "has already been taken". Both parsers date from 2022, both
-    # would quietly lose every per-field message if the leaves became objects
-    # or moved under `fields`, and sign-up is a first-run screen — so the
-    # oldest installed build still hits it. Assume the flat keys stay forever.
-    #
-    # Both parsers ignore keys they do not declare, so the envelope is added
-    # alongside rather than wrapped around. This endpoint therefore answers
-    # more keys than any other, on purpose. New clients read `fields` and
-    # ignore the rest.
-    #
-    # Three things must not change here: the flat leaves stay arrays of plain
-    # strings, the uniqueness message keeps the literal "has already been
-    # taken", and the status stays 422.
     def render_signup_errors(errors)
       render json: errors.to_hash.merge(
         error_code: ErrorCodes::VALIDATION_ERROR,
         message: 'Account could not be created',
-        fields: ValidationErrorsSerializer.call(errors),
+        fields: ValidationErrorsSerializer.call(errors)
       ), status: 422
     end
 

@@ -83,8 +83,11 @@ class PasswordsController < Devise::PasswordsController
   # `User.send_reset_password_instructions` answers identically for a login that
   # matches nothing, so holding it here tells an attacker nothing they did not
   # already have.
+  #
+  # A non-String (an Array from `user[email][]=…`) is not an address and is
+  # not stored: the "sent" page would print it, and it is attacker-sized.
   def stash_reset_email
-    session[:reset_password_email] =
-      resource_params[:login].presence || resource_params[:email].presence
+    email = resource_params[:login].presence || resource_params[:email].presence
+    session[:reset_password_email] = email if email.is_a?(String)
   end
 end

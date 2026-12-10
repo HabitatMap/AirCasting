@@ -22,10 +22,16 @@ describe Api::UsersController do
 
   describe '#create' do
     let!(:user) { FactoryBot.build(:user) }
-    let(:attrs) { { lolz: 'rotfl' } }
+    # `lolz` and `admin` stand for any key outside the sign-up allowlist: they
+    # must not reach `User.new`. This used to assert the opposite, pinning the
+    # `permit!` that let a sign-up grant itself admin.
+    let(:attrs) { { username: 'adam', lolz: 'rotfl', admin: true } }
 
     before do
-      expect(User).to receive(:new).with(attrs.stringify_keys).and_return(user)
+      expect(User).to receive(:new) do |params|
+        expect(params.to_h).to eq('username' => 'adam')
+        user
+      end
       allow(user).to receive_messages(save: success)
 
       post :create, params: { user: attrs }, format: :json
