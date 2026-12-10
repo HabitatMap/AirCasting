@@ -150,7 +150,12 @@ module FixedSessions
         )
       url_token = TokenGenerator.new.generate_unique(5) { |t| !Session.exists?(url_token: t) }
 
-      now = Time.current
+      # `*_time_local` columns hold the session's wall clock labelled UTC, and
+      # `Session#convert_time` keeps whatever wall clock it is given — so the
+      # zone conversion has to happen here. Passing `Time.current` stores the UTC
+      # wall clock instead, and ingest can only move start earlier and end later,
+      # so the error never fully heals on its own.
+      now = Utils.to_local_as_utc(Time.current, time_zone)
 
       FixedSession.create!(
         uuid: data[:uuid],
