@@ -3,8 +3,9 @@ require 'rails_helper'
 # GET/PUT /api/v3/stations/{uuid}/threshold_alerts — the same request and
 # response as the fixed session endpoint, on a government station's streams. The shared
 # replace semantics are covered in fixed_session_threshold_alerts_spec.rb;
-# this file covers what differs: the lookup, the stored target, and that the
-# legacy endpoints never see these alerts.
+# this file covers what differs: the lookup, the stored target, and how the
+# legacy endpoints see these alerts — under the station stream's uuid, which is
+# what a shipped app knows a government station by.
 describe 'Threshold alerts on a government station' do
   let(:user) { create(:user) }
   let(:source) { create(:source) }
@@ -110,22 +111,102 @@ describe 'Threshold alerts on a government station' do
         'Authorization' => "Basic #{Base64.strict_encode64("#{user.authentication_token}:X")}" }
     end
 
-    before { put_alerts([{ sensor_name: 'Government-PM2.5', above: { threshold_value: 35, frequency: 1 } }]) }
+    def legacy_create(session_uuid:, sensor_name: 'Government-PM2.5')
+      post '/api/fixed/threshold_alerts',
+           params: { data: { session_uuid: session_uuid, sensor_name: sensor_name, threshold_value: 35,
+                             frequency: 1, timezone_offset: -18_000 } }.to_json,
+           headers: basic_headers.merge('CONTENT_TYPE' => 'application/json')
+    end
 
-    it 'do not list station alerts' do
+    it 'list a station alert under the station stream uuid, as shipped apps know it' do
+      put_alerts([{ sensor_name: 'Government-PM2.5', above: { threshold_value: 35, frequency: 1 } }])
+
       get '/api/fixed/threshold_alerts', headers: basic_headers
 
-      expect(response).to have_http_status(:ok)
+      expect(response.parsed_body).to match(
+        [a_hash_including('id' => ThresholdAlert.sole.id, 'session_uuid' => pm25.uuid,
+                          'sensor_name' => 'Government-PM2.5', 'threshold_value' => 35.0)],
+      )
+    end
+
+    it 'do not list a below station alert' do
+      put_alerts([{ sensor_name: 'Government-PM2.5', below: { threshold_value: 5, frequency: 1 } }])
+
+      get '/api/fixed/threshold_alerts', headers: basic_headers
+
       expect(response.parsed_body).to eq([])
     end
 
-    it 'refuse to delete a station alert' do
-      alert = ThresholdAlert.sole
+    it 'delete an above station alert' do
+      put_alerts([{ sensor_name: 'Government-PM2.5', above: { threshold_value: 35, frequency: 1 } }])
 
-      delete "/api/fixed/threshold_alerts/#{alert.id}", headers: basic_headers
+      delete "/api/fixed/threshold_alerts/#{ThresholdAlert.sole.id}", headers: basic_headers
+
+      expect(response).to have_http_status(:no_content)
+      expect(ThresholdAlert.count).to eq(0)
+    end
+
+    it 'refuse to delete a below station alert' do
+      put_alerts([{ sensor_name: 'Government-PM2.5', below: { threshold_value: 5, frequency: 1 } }])
+
+      delete "/api/fixed/threshold_alerts/#{ThresholdAlert.sole.id}", headers: basic_headers
 
       expect(response).to have_http_status(:unauthorized)
-      expect(ThresholdAlert.exists?(alert.id)).to be(true)
+      expect(ThresholdAlert.count).to eq(1)
+    end
+
+    it 'create on a station stream uuid a station alert, which v3 then shows' do
+      legacy_create(session_uuid: pm25.uuid)
+
+      expect(response).to have_http_status(:created)
+      alert = ThresholdAlert.sole
+      expect(alert.attributes.slice('stream_id', 'station_stream_id', 'session_uuid', 'direction')).to eq(
+        'stream_id' => nil, 'station_stream_id' => pm25.id, 'session_uuid' => station.uuid, 'direction' => 'above',
+      )
+
+      get alerts_path, headers: headers
+      expect(response.parsed_body).to eq(
+        [{ 'sensor_name' => 'Government-PM2.5',
+           'above' => { 'threshold_value' => 35.0, 'frequency' => 1 }, 'below' => nil }],
+      )
+    end
+
+    it 'refuse to create a second above alert on a station stream' do
+      put_alerts([{ sensor_name: 'Government-PM2.5', above: { threshold_value: 10, frequency: 1 } }])
+
+      legacy_create(session_uuid: pm25.uuid)
+
+      expect(response).to have_http_status(:bad_request)
+      expect(ThresholdAlert.count).to eq(1)
+    end
+
+    context 'when the legacy gov session has no usable station stream' do
+      let(:legacy_session) { create(:fixed_session, uuid: SecureRandom.uuid) }
+      let!(:legacy_stream) { create(:stream, :fixed, session: legacy_session, sensor_name: 'Government-PM2.5') }
+
+      it 'create on the legacy stream when no station stream has that uuid' do
+        legacy_create(session_uuid: legacy_session.uuid)
+
+        expect(response).to have_http_status(:created)
+        expect(ThresholdAlert.sole.stream_id).to eq(legacy_stream.id)
+      end
+
+      it 'create on the legacy stream when the station stream has no station' do
+        orphan = create(:station_stream, source: source, stream_configuration: pm25_config, uuid: legacy_session.uuid)
+        orphan.update_columns(station_id: nil)
+
+        legacy_create(session_uuid: legacy_session.uuid)
+
+        expect(response).to have_http_status(:created)
+        expect(ThresholdAlert.sole.stream_id).to eq(legacy_stream.id)
+      end
+    end
+
+    it 'refuse a sensor the station stream does not measure' do
+      legacy_create(session_uuid: pm25.uuid, sensor_name: 'Government-Ozone')
+
+      expect(response).to have_http_status(:bad_request)
+      expect(ThresholdAlert.count).to eq(0)
     end
   end
 end

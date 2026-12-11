@@ -11,9 +11,6 @@ class ThresholdAlert < ApplicationRecord
   belongs_to :stream, optional: true
   belongs_to :station_stream, optional: true
 
-  # The legacy /api/fixed/threshold_alerts endpoints serialise session_uuid
-  # and the shipped apps decode it as non-null; station alerts stay out.
-  scope :on_streams, -> { where.not(stream_id: nil) }
   scope :on_station_streams, -> { where.not(station_stream_id: nil) }
 
   validates_presence_of :threshold_value, :frequency

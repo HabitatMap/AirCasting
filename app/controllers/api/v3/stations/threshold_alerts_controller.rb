@@ -9,7 +9,8 @@ module Api
       # malformed uuid) answers 404. Streams are named `Government-<type>`, as
       # on /api/v3/explore/stations/{uuid}.
       #
-      # These alerts never appear on the legacy /api/fixed/threshold_alerts.
+      # `above` alerts also appear on the legacy /api/fixed/threshold_alerts,
+      # under the station stream's uuid; see Api::ToThresholdAlertsArray.
       class ThresholdAlertsController < BaseController
         include ThresholdAlertsActions
 

@@ -25,7 +25,9 @@ RSpec.describe 'Station Threshold Alerts', type: :request do
         government station. Streams are named as on `/api/v3/explore/stations/{uuid}`:
         `Government-PM2.5`, `Government-NO2`, `Government-Ozone`.
 
-        These alerts never appear on the legacy `/api/fixed/threshold_alerts`.
+        `above` alerts also appear on the legacy `/api/fixed/threshold_alerts`,
+        under the station stream's uuid (the legacy gov session uuid shipped apps
+        know the station by).
       DESC
 
       response '200', 'the alerts' do
