@@ -122,6 +122,15 @@ describe 'POST /users/sign_in', type: :request do
       expect(flash[:alert]).to eq('Incorrect email or password. Please try again.')
     end
 
+    # Same lookup as password reset; an Array login used to 500 here too.
+    it 'answers an array of logins like any other miss' do
+      post user_session_path,
+           params: { user: { email: [user.email, 'other@example.net'], password: password } }
+
+      expect(response).to have_http_status(:found)
+      expect(redirect_path).to eq(new_user_session_path)
+    end
+
     it 'answers a JSON caller 401 from CustomFailure' do
       sign_in_with(pass: 'wrong', as: :json)
 

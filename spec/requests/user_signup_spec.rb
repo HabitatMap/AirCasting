@@ -67,6 +67,44 @@ describe 'POST /api/user.json', type: :request do
     end
   end
 
+  # `user_params` used to be `permit!`, so this request made an admin.
+  describe 'keys outside the sign-up allowlist' do
+    it 'cannot make the new account an admin' do
+      signup(admin: true)
+
+      expect(response).to have_http_status(:created)
+      user = User.find_by!(username: 'adam')
+      expect(user.admin).to be(false)
+      expect(user.admin?).to be(false)
+    end
+
+    it 'cannot choose the authentication token' do
+      signup(authentication_token: 'chosen-by-the-caller')
+
+      expect(response).to have_http_status(:created)
+      token = User.find_by!(username: 'adam').authentication_token
+      expect(token).to be_present
+      expect(token).not_to eq('chosen-by-the-caller')
+    end
+  end
+
+  # Android and KMP send both; the column defaults to false, so dropping either
+  # key would silently change what a new account gets.
+  describe 'keys the apps send alongside the credentials' do
+    it 'keeps session_stopped_alert' do
+      signup(session_stopped_alert: true)
+
+      expect(User.find_by!(username: 'adam').session_stopped_alert).to be(true)
+      expect(JSON.parse(response.body)['session_stopped_alert']).to be(true)
+    end
+
+    it 'keeps send_emails' do
+      signup(send_emails: true)
+
+      expect(User.find_by!(username: 'adam').send_emails).to be(true)
+    end
+  end
+
   it 'applies the 8-character minimum' do
     signup(password: 'short')
 

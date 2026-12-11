@@ -72,6 +72,37 @@ describe 'POST /users/password.json', type: :request do
       expect(deliveries).to be_empty
     end
 
+    # A CVE-2023-7028 scanner probe: `user[email][]=real@…&user[email][]=attacker@…`.
+    # Used to 500 on `Array#downcase`. Devise mails `resource.email`, never the
+    # param, so even a match could not reach the second address — but nothing
+    # should match at all.
+    it 'answers 201 and sends nothing for an array of addresses' do
+      post '/users/password.json',
+           params: { user: { email: [user.email, 'attacker@example.net'] } },
+           as: :json
+
+      expect(response).to have_http_status(:created)
+      expect(deliveries).to be_empty
+    end
+
+    it 'answers 201 and sends nothing for a nested login' do
+      post '/users/password.json',
+           params: { user: { login: { email: user.email } } },
+           as: :json
+
+      expect(response).to have_http_status(:created)
+      expect(deliveries).to be_empty
+    end
+
+    it 'does not keep an array in the session from the web form' do
+      post '/users/password',
+           params: { user: { email: [user.email, 'attacker@example.net'] } }
+
+      expect(response).to redirect_to(password_sent_path)
+      expect(session[:reset_password_email]).to be_nil
+      expect(deliveries).to be_empty
+    end
+
     it 'is indistinguishable from a hit' do
       post '/users/password.json', params: { user: { login: user.email } }, as: :json
       hit = [response.status, response.body]

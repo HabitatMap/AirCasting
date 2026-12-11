@@ -17,9 +17,10 @@ RSpec.describe 'Mobile app — account & auth', type: :request do
       id: { type: :integer },
       email: { type: :string },
       username: { type: :string },
-      authentication_token: { type: :string, description: 'API token; sent back as the HTTP Basic username on authenticated requests' },
-      session_stopped_alert: { type: :boolean },
-    },
+      authentication_token: { type: :string,
+                              description: 'API token; sent back as the HTTP Basic username on authenticated requests' },
+      session_stopped_alert: { type: :boolean }
+    }
   }.freeze
 
   path '/api/user.json' do
@@ -57,12 +58,16 @@ RSpec.describe 'Mobile app — account & auth', type: :request do
                 type: :string,
                 description: 'Optional, and checked only when sent — omit it and the account is ' \
                              'created. Both released apps omit it. Send it from a new client; `""` ' \
-                             'counts as sent and fails to match.',
+                             'counts as sent and fails to match.'
               },
               send_emails: { type: :boolean, nullable: true },
-            },
-          },
-        },
+              session_stopped_alert: {
+                type: :boolean,
+                description: 'Defaults to false when omitted. Android and KMP send `true`.'
+              }
+            }
+          }
+        }
       }
 
       response '201', 'created' do
@@ -94,7 +99,7 @@ RSpec.describe 'Mobile app — account & auth', type: :request do
                properties: {
                  error_code: { type: :string, example: 'validation_error' },
                  message: { type: :string, example: 'Account could not be created' },
-                 fields: ERROR_FIELDS_SCHEMA,
+                 fields: ERROR_FIELDS_SCHEMA
                },
                example: {
                  email: ['has already been taken'],
@@ -106,9 +111,9 @@ RSpec.describe 'Mobile app — account & auth', type: :request do
                    password: [
                      { code: 'too_short',
                        message: 'is too short (minimum is 8 characters)',
-                       params: { min: 8 } },
-                   ],
-                 },
+                       params: { min: 8 } }
+                   ]
+                 }
                }
         let(:body) { { user: { username: '', email: 'bad' } } }
         run_test!
@@ -130,12 +135,15 @@ RSpec.describe 'Mobile app — account & auth', type: :request do
             properties: {
               username: { type: :string, description: 'Optional. New profile name' },
               email: { type: :string, description: 'Optional. New email address, applied immediately' },
-              password: { type: :string, description: 'Optional. New password; requires `current_password` and `password_confirmation`' },
-              password_confirmation: { type: :string, description: 'Must equal `password`. Required whenever `password` is sent.' },
-              current_password: { type: :string, description: 'The password in force now. Required only when `password` is sent.' },
-            },
-          },
-        },
+              password: { type: :string,
+                          description: 'Optional. New password; requires `current_password` and `password_confirmation`' },
+              password_confirmation: { type: :string,
+                                       description: 'Must equal `password`. Required whenever `password` is sent.' },
+              current_password: { type: :string,
+                                  description: 'The password in force now. Required only when `password` is sent.' }
+            }
+          }
+        }
       }
 
       response '200', 'updated — the full user, same shape as GET' do
@@ -158,10 +166,10 @@ RSpec.describe 'Mobile app — account & auth', type: :request do
                      password: [
                        { code: 'too_short',
                          message: 'is too short (minimum is 8 characters)',
-                         params: { min: 8 } },
-                     ],
-                   },
-                 ),
+                         params: { min: 8 } }
+                     ]
+                   }
+                 )
                }
         let(:user) { create(:user) }
         let(:body) do
@@ -188,9 +196,9 @@ RSpec.describe 'Mobile app — account & auth', type: :request do
           data: {
             type: :object,
             required: %w[session_stopped_alert],
-            properties: { session_stopped_alert: { type: :boolean } },
-          },
-        },
+            properties: { session_stopped_alert: { type: :boolean } }
+          }
+        }
       }
 
       response '200', 'updated' do
@@ -210,9 +218,9 @@ RSpec.describe 'Mobile app — account & auth', type: :request do
                  message: { type: :string, example: 'Settings are invalid' },
                  fields: ERROR_FIELDS_SCHEMA.merge(
                    example: {
-                     session_stopped_alert: [{ code: 'missing', message: 'is missing' }],
-                   },
-                 ),
+                     session_stopped_alert: [{ code: 'missing', message: 'is missing' }]
+                   }
+                 )
                }
         let(:user) { create(:user) }
         let(:body) { { data: {} } }
@@ -245,7 +253,8 @@ RSpec.describe 'Mobile app — account & auth', type: :request do
       produces 'application/json'
 
       parameter name: :body, in: :body, required: true, schema: {
-        type: :object, required: %w[code], properties: { code: { type: :string, description: 'The code from the email' } }
+        type: :object, required: %w[code], properties: { code: { type: :string,
+                                                                 description: 'The code from the email' } }
       }
 
       response '200', 'account deleted' do
@@ -261,7 +270,7 @@ RSpec.describe 'Mobile app — account & auth', type: :request do
         schema type: :object, required: %w[error_code message],
                properties: {
                  error_code: { type: :string, example: 'unauthorized' },
-                 message: { type: :string, example: 'Invalid or expired confirmation code.' },
+                 message: { type: :string, example: 'Invalid or expired confirmation code.' }
                }
         let(:user) { create(:user, deletion_confirmation_code: '0042', deletion_code_valid_until: 10.minutes.from_now) }
         let(:body) { { code: '9999' } }
@@ -292,10 +301,10 @@ RSpec.describe 'Mobile app — account & auth', type: :request do
             type: :object,
             properties: {
               login: { type: :string, description: 'Email address or profile name. What both mobile apps send.' },
-              email: { type: :string, description: 'Email address. What the web form sends; equivalent to `login`.' },
-            },
-          },
-        },
+              email: { type: :string, description: 'Email address. What the web form sends; equivalent to `login`.' }
+            }
+          }
+        }
       }
 
       response '201', 'request accepted — a mail is sent only if an account matched' do

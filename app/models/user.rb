@@ -35,9 +35,9 @@ class User < ApplicationRecord
   # TokenAuthenticatable was removed from Devise in 3.1
   # https://gist.github.com/josevalim/fb706b1e933ef01e4fb6
   def ensure_authentication_token
-    if authentication_token.blank?
-      self.authentication_token = generate_authentication_token
-    end
+    return unless authentication_token.blank?
+
+    self.authentication_token = generate_authentication_token
   end
 
   def as_json(*args)
@@ -58,14 +58,14 @@ class User < ApplicationRecord
     # raise KeyError and answer 500. A blank value matches nothing, so skip the
     # query instead of running `lower(email) = ''` against every row.
     login = conditions.delete(:login).presence || conditions[:email].presence
-    return if login.blank?
+    return unless login.is_a?(String) && login.present?
 
     where(
       [
         'authentication_token = :token OR ' + 'lower(username) = :value OR ' +
           'lower(email) = :value',
-        { value: login.downcase, token: login },
-      ],
+        { value: login.downcase, token: login }
+      ]
     ).first
   end
 
@@ -85,36 +85,36 @@ class User < ApplicationRecord
   end
 
   def admin?
-    read_attribute(:admin) || email.eql?('admin@aircasting.org')
+    read_attribute(:admin) == true
   end
 
   def self.ransackable_attributes(auth_object = nil)
-    [
-      "email",
-      "username",
-      "created_at",
-      "updated_at",
-      "last_sign_in_at",
-      "send_emails",
-      "admin"
+    %w[
+      email
+      username
+      created_at
+      updated_at
+      last_sign_in_at
+      send_emails
+      admin
     ]
   end
 
   def self.ransackable_associations(auth_object = nil)
-    [
-      "sessions",
-      "mobile_sessions",
-      "fixed_sessions",
-      "streams",
-      "measurements",
-      "threshold_alerts"
+    %w[
+      sessions
+      mobile_sessions
+      fixed_sessions
+      streams
+      measurements
+      threshold_alerts
     ]
   end
 
   private
 
   def chomp_username_attribute!
-    self.username.chomp!
+    username.chomp!
   end
 
   # TokenAuthenticatable was removed from Devise in 3.1
