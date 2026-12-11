@@ -11,10 +11,12 @@ module Api
       # would delete it. 'below' alerts are managed through
       # /api/v3/fixed_sessions/{uuid}/threshold_alerts only.
       #
-      # Government station alerts (/api/v3/stations/{uuid}/threshold_alerts)
-      # stay out too: they belong to no session the shipped apps know.
+      # Government station alerts are listed and deletable here too: a shipped
+      # app addresses a station by its legacy gov session uuid, which is the
+      # station stream's uuid, and Api::ToThresholdAlertsArray reports them
+      # under it. See Api::CreateThresholdAlert for the create side.
       def index
-        alerts = current_user.threshold_alerts.above.on_streams
+        alerts = current_user.threshold_alerts.above.preload(:station_stream)
         array = Api::ToThresholdAlertsArray.new(alerts: alerts).call
 
         render json: array.to_json, status: :ok
@@ -37,7 +39,7 @@ module Api
       def destroy
         ActiveRecord::Base.transaction do
           ::ThresholdAlerts::UserLock.acquire!(current_user)
-          current_user.threshold_alerts.above.on_streams.find(params[:id]).destroy!
+          current_user.threshold_alerts.above.find(params[:id]).destroy!
         end
 
         head :no_content
