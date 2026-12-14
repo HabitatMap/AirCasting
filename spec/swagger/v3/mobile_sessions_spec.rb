@@ -209,13 +209,14 @@ RSpec.describe 'AirBeam Mobile Sessions', type: :request do
           device: {
             type: :object,
             required: %w[mac_address model],
+            description: 'Registers the device on first use and never changes an existing one; a `name` ' \
+                         'sent here is ignored — set it with `PATCH /api/v3/devices/{mac_address}`.',
             properties: {
               mac_address: { type: :string, example: 'AA:BB:CC:DD:EE:FF',
                              description: 'Stable device identifier. For an AirBeam this is its MAC; ' \
                                           'a custom integration may send any stable id its hardware exposes.' },
               model: { type: :string, example: 'AirBeamMini',
-                       description: 'Free-form model name — not restricted to AirBeam models.' },
-              name: { type: :string, nullable: true, example: 'My AirBeam' }
+                       description: 'Free-form model name — not restricted to AirBeam models.' }
             }
           },
           streams: {

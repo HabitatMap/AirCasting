@@ -111,10 +111,20 @@ RSpec.describe MobileSessions::Creator do
       expect(MobileSession.last.device.user_id).to eq(user.id)
     end
 
-    it 'updates device name when provided' do
+    it 'ignores a device name sent with the session' do
+      # The label is set only through PATCH /api/v3/devices/:mac_address.
       params = valid_params.deep_merge(device: { name: 'My AirBeam' })
       creator.call(data: params, user: user)
-      expect(Device.last.name).to eq('My AirBeam')
+      expect(Device.last.name).to be_nil
+    end
+
+    it 'never writes to an existing device row' do
+      device = create(:device, user: user, mac_address: 'AA:BB:CC:DD:EE:FF', model: 'AirBeam3', name: 'Backpack')
+      params = valid_params.deep_merge(device: { model: 'AirBeamMini', name: 'Session title' })
+
+      expect { creator.call(data: params, user: user) }.not_to(change { device.reload.updated_at })
+      expect(device.reload).to have_attributes(model: 'AirBeam3', name: 'Backpack')
+      expect(MobileSession.last.device).to eq(device)
     end
 
     it 'writes sensor_package_name as <Model>:<mac>, matching legacy rows' do

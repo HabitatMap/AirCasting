@@ -5158,7 +5158,9 @@ paths:
                   - mac_address
                   - model
                   description: Shipped app versions may still send this object under
-                    the key `airbeam`.
+                    the key `airbeam`. Registers the device on first use and never
+                    changes an existing one; a `name` sent here is ignored — set it
+                    with `PATCH /api/v3/devices/{mac_address}`.
                   properties:
                     mac_address:
                       type: string
@@ -5169,10 +5171,6 @@ paths:
                       type: string
                       example: AirBeamMini
                       description: Free-form model name.
-                    name:
-                      type: string
-                      nullable: true
-                      example: Roof sensor
                 streams:
                   type: array
                   minItems: 1
@@ -7366,6 +7364,9 @@ paths:
                   required:
                   - mac_address
                   - model
+                  description: Registers the device on first use and never changes
+                    an existing one; a `name` sent here is ignored — set it with `PATCH
+                    /api/v3/devices/{mac_address}`.
                   properties:
                     mac_address:
                       type: string
@@ -7378,10 +7379,6 @@ paths:
                       example: AirBeamMini
                       description: Free-form model name — not restricted to AirBeam
                         models.
-                    name:
-                      type: string
-                      nullable: true
-                      example: My AirBeam
                 streams:
                   type: array
                   minItems: 1

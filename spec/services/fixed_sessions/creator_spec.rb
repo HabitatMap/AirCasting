@@ -96,10 +96,21 @@ RSpec.describe FixedSessions::Creator do
         .not_to change(Device, :count)
     end
 
-    it 'updates device name when provided' do
+    it 'ignores a device name sent with the session' do
+      # Shipped apps send the session title here; the label is set only through
+      # PATCH /api/v3/devices/:mac_address.
       params = valid_params.deep_merge(device: { name: 'Bedroom' })
       creator.call(data: params, user: user)
-      expect(Device.last.name).to eq('Bedroom')
+      expect(Device.last.name).to be_nil
+    end
+
+    it 'never writes to an existing device row' do
+      device = Device.create!(user: user, mac_address: 'AA:BB:CC:DD:EE:FF', model: 'AirBeam3', name: 'Roof')
+      params = valid_params.deep_merge(device: { model: 'AirBeamMini', name: 'Session title' })
+
+      expect { creator.call(data: params, user: user) }.not_to(change { device.reload.updated_at })
+      expect(device.reload).to have_attributes(model: 'AirBeam3', name: 'Roof')
+      expect(FixedSession.last.device).to eq(device)
     end
 
     it 'does not overwrite device name when name is absent from request' do

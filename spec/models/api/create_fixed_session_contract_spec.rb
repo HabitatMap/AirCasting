@@ -43,10 +43,12 @@ RSpec.describe Api::CreateFixedSessionContract do
     expect(result.errors[:streams]).to be_present
   end
 
-  it 'accepts an optional device name' do
+  it 'accepts and drops a device name' do
+    # Shipped apps send the session title here; the device label has its own
+    # endpoint, so the key passes validation and goes no further.
     result = contract.call(valid_params.deep_merge(airbeam: { name: 'Bedroom sensor' }))
     expect(result).to be_success
-    expect(result.to_h[:device][:name]).to eq('Bedroom sensor')
+    expect(result.to_h[:device]).not_to have_key(:name)
   end
 
   it 'accepts the new `device` key' do

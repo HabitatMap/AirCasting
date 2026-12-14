@@ -128,17 +128,21 @@ module MobileSessions
       Failure.new(error_code: ErrorCodes::SESSION_UUID_TAKEN, message: UUID_TAKEN_MESSAGE)
     end
 
+    # Read-or-insert: a session create never writes to an existing device row.
+    # The mac is the lookup key, the model belongs to the hardware, and the name
+    # is the owner's label, set only through PATCH /api/v3/devices/:mac_address.
+    # Shipped Android 4.0.x and the iOS Mini V2 branch send the session title as
+    # `airbeam.name`, so copying it here renamed the device on every session.
+    #
+    # Scoped to the caller: a mac_address identifies a device only within one
+    # user's account (see Device). A concurrent insert of the same device loses
+    # on index_devices_on_user_id_and_mac_address and surfaces as the
+    # RecordNotUnique handled in #call.
     def find_or_create_device(device_params, user)
-      # Scoped to the caller: a mac_address identifies a device only within one
-      # user's account (see Device).
-      device =
-        user.devices.find_or_initialize_by(
-          mac_address: Device.normalize_mac_address(device_params[:mac_address]),
-        )
-      device.model = device_params[:model]
-      device.name = device_params[:name] if device_params.key?(:name)
-      device.save!
-      device
+      mac_address = Device.normalize_mac_address(device_params[:mac_address])
+
+      user.devices.find_by(mac_address: mac_address) ||
+        user.devices.create!(mac_address: mac_address, model: device_params[:model])
     end
 
     def create_session(data, user, device)

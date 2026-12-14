@@ -15,10 +15,12 @@ module Api
       # `mac_address` is a *device identifier*, not necessarily a hardware MAC:
       # custom integrations should send whatever stable id their hardware has,
       # and `model` is a free string, not an AirBeam enum.
+      # No `name`: the device's label is the owner's, set only through
+      # PATCH /api/v3/devices/:mac_address. Shipped apps that still send one
+      # (filled with the session title) pass — `params` drops unknown keys.
       required(:device).hash do
         required(:mac_address).filled(:string)
         required(:model).filled(:string)
-        optional(:name).maybe(:string)
       end
 
       # LEGACY: shipped app versions send this object as `airbeam`. Accepted as an
