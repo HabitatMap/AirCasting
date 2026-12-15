@@ -1,8 +1,8 @@
 require 'rails_helper'
 
 # GET /api/v3/devices and PATCH /api/v3/devices/:mac_address — the AirBeam
-# management screen. Every device the user owns is listed; rename is the only way
-# `devices.name` is written.
+# management screen. Every AirBeam the user owns is listed — not the phone
+# microphone; rename is the only way `devices.name` is written.
 describe 'Devices API (v3)' do
   let(:user) { create(:user) }
 
@@ -67,6 +67,15 @@ describe 'Devices API (v3)' do
       expect(response.parsed_body.map { |d| d['mac_address'] }).to eq(
         [first_used, second_used, first_idle, second_idle].map(&:mac_address),
       )
+    end
+
+    it 'leaves out the phone microphone' do
+      mic = create(:device, user: user, mac_address: 'Builtin', model: 'Phone Microphone')
+      create(:mobile_session, user: user, device: mic)
+
+      get '/api/v3/devices', headers: bearer
+
+      expect(response.parsed_body).to eq([])
     end
 
     it 'never lists another user\'s devices' do
@@ -179,6 +188,16 @@ describe 'Devices API (v3)' do
 
       expect(response).to have_http_status(:not_found)
       expect(response.parsed_body['error_code']).to eq('device_not_found')
+    end
+
+    it 'answers device_not_found for the phone microphone' do
+      mic = create(:device, user: user, mac_address: 'Builtin', model: 'Phone Microphone')
+
+      rename('Builtin', name: 'My phone')
+
+      expect(response).to have_http_status(:not_found)
+      expect(response.parsed_body['error_code']).to eq('device_not_found')
+      expect(mic.reload.name).to be_nil
     end
 
     it 'answers device_not_found for another user\'s device' do

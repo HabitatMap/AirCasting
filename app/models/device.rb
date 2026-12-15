@@ -10,6 +10,15 @@ class Device < ApplicationRecord
 
   before_validation :normalize_mac_address
 
+  # AirBeams only — what the AirBeam management screen lists and renames. The
+  # phone microphone also has a row (KMP sends mic sessions with `device
+  # {mac_address "Builtin", model "Phone Microphone"}`), and `model` is a free
+  # string, so custom hardware may too. A prefix, so a new AirBeam model counts
+  # without a change here: every client sends `AirBeam2`, `AirBeam3` or
+  # `AirBeamMini` (findings/phone-mic-sessions.md). Always reached through
+  # `user_id`, so the filter only ever sees one user's few rows.
+  scope :airbeams, -> { where("devices.model LIKE 'AirBeam%'") }
+
   def self.normalize_mac_address(value)
     value.to_s.strip.upcase.presence
   end

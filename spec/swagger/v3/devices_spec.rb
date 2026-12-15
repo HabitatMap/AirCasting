@@ -21,14 +21,16 @@ RSpec.describe 'Devices', type: :request do
   }.freeze
 
   path '/api/v3/devices' do
-    get "[ALPHA] List the caller's devices" do
+    get "[ALPHA] List the caller's AirBeams" do
       tags 'Mobile app: Devices'
       produces 'application/json'
       description <<~DESC
-        Every device the caller owns, most recently used first; devices with
-        no measurements come last, `last_used_at` null. A device is registered by
-        its first `POST /api/v3/mobile_sessions` or `POST /api/v3/fixed_sessions`
-        and stays listed after its sessions are deleted.
+        Every AirBeam the caller owns (`model` starting `AirBeam`), most
+        recently used first; those with no measurements come last,
+        `last_used_at` null. The phone microphone, which phone-mic sessions also
+        register as a device, is not listed. A device is registered by its first
+        `POST /api/v3/mobile_sessions` or `POST /api/v3/fixed_sessions` and
+        stays listed after its sessions are deleted.
       DESC
 
       response '200', 'the devices' do
@@ -57,19 +59,20 @@ RSpec.describe 'Devices', type: :request do
   end
 
   path '/api/v3/devices/{mac_address}' do
-    patch '[ALPHA] Rename a device' do
+    patch '[ALPHA] Rename an AirBeam' do
       tags 'Mobile app: Devices'
       consumes 'application/json'
       produces 'application/json'
       description <<~DESC
-        Sets the owner's label for one device. The only way `name` changes:
+        Sets the owner's label for one AirBeam. The only way `name` changes:
         session creates ignore `device.name` and only set the default on a new
         device.
 
         `mac_address` is matched case-insensitively. Surrounding whitespace in
         `name` is stripped; `null`, `""` or whitespace only resets it to the
         default, `<Model>:<mac>`. Labels need not be unique. Does not change any
-        session or stream.
+        session or stream. The phone microphone answers 404, as it is not
+        listed.
       DESC
 
       parameter name: :mac_address, in: :path, type: :string, required: true,
@@ -114,7 +117,7 @@ RSpec.describe 'Devices', type: :request do
         run_test!
       end
 
-      response '404', 'no such device for this user' do
+      response '404', 'no such AirBeam for this user' do
         schema type: :object,
                required: %w[error_code message],
                properties: {

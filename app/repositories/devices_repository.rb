@@ -1,15 +1,17 @@
 class DevicesRepository
-  # Matched through Device.normalize_mac_address — the same rule the session
-  # creators store it with, so the case the client sends does not matter.
-  def find_by(user_id:, mac_address:)
+  # AirBeams only (Device.airbeams): the phone-microphone row is not a device
+  # the owner manages. Matched through Device.normalize_mac_address — the same
+  # rule the session creators store it with, so the case the client sends does
+  # not matter.
+  def find_airbeam(user_id:, mac_address:)
     mac_address = Device.normalize_mac_address(mac_address)
     return nil unless mac_address
 
-    Device.find_by(user_id: user_id, mac_address: mac_address)
+    Device.airbeams.find_by(user_id: user_id, mac_address: mac_address)
   end
 
-  def for_user(user_id:)
-    Device.where(user_id: user_id).order(:id)
+  def airbeams_for_user(user_id:)
+    Device.airbeams.where(user_id: user_id).order(:id)
   end
 
   # { device_id => Time } — the newest measurement time across each device's

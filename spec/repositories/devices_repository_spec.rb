@@ -6,35 +6,51 @@ describe DevicesRepository do
   let(:user) { create(:user) }
   let(:other_user) { create(:user) }
 
-  describe '#find_by' do
+  describe '#find_airbeam' do
     it 'matches the mac case-insensitively, ignoring surrounding whitespace' do
       device = create(:device, user: user, mac_address: 'CC8DA2692E7C')
 
-      expect(subject.find_by(user_id: user.id, mac_address: ' cc8da2692e7c ')).to eq(device)
+      expect(subject.find_airbeam(user_id: user.id, mac_address: ' cc8da2692e7c ')).to eq(device)
     end
 
     it 'does not return another user\'s device' do
       create(:device, user: other_user, mac_address: 'CC8DA2692E7C')
 
-      expect(subject.find_by(user_id: user.id, mac_address: 'CC8DA2692E7C')).to be_nil
+      expect(subject.find_airbeam(user_id: user.id, mac_address: 'CC8DA2692E7C')).to be_nil
+    end
+
+    it 'does not return the phone-microphone row' do
+      create(:device, user: user, mac_address: 'Builtin', model: 'Phone Microphone')
+
+      expect(subject.find_airbeam(user_id: user.id, mac_address: 'Builtin')).to be_nil
     end
 
     it 'returns nil for a blank mac' do
       create(:device, user: user, mac_address: 'CC8DA2692E7C')
 
-      expect(subject.find_by(user_id: user.id, mac_address: '  ')).to be_nil
-      expect(subject.find_by(user_id: user.id, mac_address: nil)).to be_nil
+      expect(subject.find_airbeam(user_id: user.id, mac_address: '  ')).to be_nil
+      expect(subject.find_airbeam(user_id: user.id, mac_address: nil)).to be_nil
     end
   end
 
-  describe '#for_user' do
-    it 'returns all the user\'s devices by id, with or without sessions' do
+  describe '#airbeams_for_user' do
+    it 'returns the user\'s AirBeams by id, with or without sessions' do
       first = create(:device, user: user, mac_address: 'CC8DA2692E7C')
       second = create(:device, user: user, mac_address: 'A1B2C3D4E5F6')
       create(:mobile_session, user: user, device: second)
       create(:device, user: other_user, mac_address: 'B1B2C3D4E5F6')
 
-      expect(subject.for_user(user_id: user.id).to_a).to eq([first, second])
+      expect(subject.airbeams_for_user(user_id: user.id).to_a).to eq([first, second])
+    end
+
+    it 'includes every AirBeam model and leaves out the phone microphone and other hardware' do
+      ab2 = create(:device, user: user, model: 'AirBeam2')
+      ab3 = create(:device, user: user, model: 'AirBeam3')
+      mini = create(:device, user: user, model: 'AirBeamMini')
+      create(:device, user: user, mac_address: 'Builtin', model: 'Phone Microphone')
+      create(:device, user: user, model: 'CustomSensor')
+
+      expect(subject.airbeams_for_user(user_id: user.id).to_a).to eq([ab2, ab3, mini])
     end
   end
 

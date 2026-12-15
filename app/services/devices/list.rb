@@ -1,7 +1,8 @@
 module Devices
-  # All the caller's devices for the AirBeam management screen, most recently
-  # used (newest measurement) first; devices with no measurements come last,
-  # `last_used_at` null, by id.
+  # All the caller's AirBeams for the AirBeam management screen, most recently
+  # used (newest measurement) first; those with no measurements come last,
+  # `last_used_at` null, by id. The phone-microphone row is left out
+  # (Device.airbeams).
   #
   # A device row is created only by a session create, so one without sessions
   # had them all deleted (`deleted_sessions` carries no device_id), or is an
@@ -19,7 +20,7 @@ module Devices
     end
 
     def call
-      devices = devices_repository.for_user(user_id: user.id).to_a
+      devices = devices_repository.airbeams_for_user(user_id: user.id).to_a
       last_used_at =
         devices_repository.last_used_at_by_device_id(device_ids: devices.map(&:id))
 

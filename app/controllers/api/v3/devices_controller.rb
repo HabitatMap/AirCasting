@@ -3,7 +3,8 @@ module Api
     # The caller's AirBeams: list them, rename one.
     #
     # Addressed by `mac_address`, the id the app already holds from the BLE scan,
-    # matched case-insensitively (DevicesRepository#find_by).
+    # matched case-insensitively (DevicesRepository#find_airbeam). Only AirBeams:
+    # the phone-microphone row answers 404 like an unknown mac.
     #
     # Rows are created only by POST /api/v3/fixed_sessions and
     # /api/v3/mobile_sessions, which name a new row `<Model>:<mac>` and never
@@ -44,7 +45,7 @@ module Api
       # Another user's device reads as absent, not forbidden — a 403 would
       # confirm the mac is registered to someone.
       def find_owned_device
-        devices_repository.find_by(user_id: current_user.id, mac_address: params[:mac_address])
+        devices_repository.find_airbeam(user_id: current_user.id, mac_address: params[:mac_address])
       end
 
       def serialize(device)

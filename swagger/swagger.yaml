@@ -3717,14 +3717,16 @@ paths:
                           other: start_date
   "/api/v3/devices":
     get:
-      summary: "[ALPHA] List the caller's devices"
+      summary: "[ALPHA] List the caller's AirBeams"
       tags:
       - 'Mobile app: Devices'
       description: |
-        Every device the caller owns, most recently used first; devices with
-        no measurements come last, `last_used_at` null. A device is registered by
-        its first `POST /api/v3/mobile_sessions` or `POST /api/v3/fixed_sessions`
-        and stays listed after its sessions are deleted.
+        Every AirBeam the caller owns (`model` starting `AirBeam`), most
+        recently used first; those with no measurements come last,
+        `last_used_at` null. The phone microphone, which phone-mic sessions also
+        register as a device, is not listed. A device is registered by its first
+        `POST /api/v3/mobile_sessions` or `POST /api/v3/fixed_sessions` and
+        stays listed after its sessions are deleted.
       responses:
         '200':
           description: the devices
@@ -3782,18 +3784,19 @@ paths:
                     example: Unauthorized
   "/api/v3/devices/{mac_address}":
     patch:
-      summary: "[ALPHA] Rename a device"
+      summary: "[ALPHA] Rename an AirBeam"
       tags:
       - 'Mobile app: Devices'
       description: |
-        Sets the owner's label for one device. The only way `name` changes:
+        Sets the owner's label for one AirBeam. The only way `name` changes:
         session creates ignore `device.name` and only set the default on a new
         device.
 
         `mac_address` is matched case-insensitively. Surrounding whitespace in
         `name` is stripped; `null`, `""` or whitespace only resets it to the
         default, `<Model>:<mac>`. Labels need not be unique. Does not change any
-        session or stream.
+        session or stream. The phone microphone answers 404, as it is not
+        listed.
       parameters:
       - name: mac_address
         in: path
@@ -3895,7 +3898,7 @@ paths:
                         params:
                           max: 64
         '404':
-          description: no such device for this user
+          description: no such AirBeam for this user
           content:
             application/json:
               schema:
