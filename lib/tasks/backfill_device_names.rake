@@ -1,6 +1,7 @@
-# Gives every device the default name new devices get on insert —
-# `<Model>:<mac>`, its streams' sensor_package_name (Device#sensor_package_name) —
-# unless its owner has set one through the rename endpoint.
+# Gives every device the default name new devices get on insert — its streams'
+# sensor_package_name (Device#sensor_package_name: `<Model>:<mac>`, 'Builtin' for
+# the phone microphone) — unless its owner has set one through the rename
+# endpoint.
 #
 # Two kinds of row need it:
 # - names written by session creates before this release. FixedSessions::Creator
@@ -20,10 +21,11 @@
 #   bundle exec rake devices:backfill_names BEFORE=2026-12-20T12:00:00Z
 #
 # Idempotent: a rerun with the same BEFORE rewrites the same rows to the same
-# value. `devices` is small (64 rows on 2026-09-18), so one UPDATE under a
-# lock_timeout is enough — no batching.
+# value. `devices` is small (186 rows on 2026-12-15), so the rows are written one
+# by one in Ruby, through Device#sensor_package_name itself, in one transaction
+# under a lock_timeout — no SQL copy of the rule to keep in step.
 namespace :devices do
-  desc 'Set devices.name to <Model>:<mac> where it is a session title or empty (BEFORE=<deploy time>)'
+  desc 'Set devices.name to its sensor_package_name where it is a session title or empty (BEFORE=<deploy time>)'
   task backfill_names: :environment do
     raw_before = ENV['BEFORE'].to_s
     before =
@@ -55,7 +57,7 @@ namespace :devices do
     total = scope.count
     titles = scope.where.not(name: nil).count
 
-    puts "#{total} device names to set to <Model>:<mac> " \
+    puts "#{total} device names to set to their sensor_package_name " \
          "(#{titles} written before #{before.iso8601}, #{total - titles} empty)"
     puts "#{kept} names updated since then are kept (set through the rename endpoint)"
 
@@ -72,12 +74,12 @@ namespace :devices do
     updated =
       ActiveRecord::Base.transaction do
         ActiveRecord::Base.connection.execute("SET LOCAL lock_timeout = '#{lock_timeout}'")
-        # update_all: `updated_at` stays as it was, so a rerun with the same
+        # update_columns: `updated_at` stays as it was, so a rerun with the same
         # BEFORE selects the same rows, and the rename endpoint's timestamps keep
         # meaning "a user set this".
-        #
-        # Device#sensor_package_name, in SQL. Change both together.
-        scope.update_all("name = model || ':' || LOWER(mac_address)")
+        devices = scope.to_a
+        devices.each { |device| device.update_columns(name: device.sensor_package_name) }
+        devices.size
       end
 
     puts "Set #{updated} device names."

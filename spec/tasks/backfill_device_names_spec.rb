@@ -60,6 +60,14 @@ describe 'devices:backfill_names' do
     expect(record.reload.name).to eq(record.sensor_package_name)
   end
 
+  it 'names the phone microphone Builtin, its sensor_package_name' do
+    mic = device(name: nil, updated_at: deploy_time - 1.day, mac_address: 'Builtin', model: 'Phone Microphone')
+
+    run_task(BEFORE: deploy_time.iso8601)
+
+    expect(mic.reload.name).to eq('Builtin')
+  end
+
   it 'leaves updated_at as it was, so a rerun selects the same rows' do
     title = device(name: 'Morning bike ride', updated_at: deploy_time - 1.day)
 

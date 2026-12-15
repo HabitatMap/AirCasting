@@ -128,6 +128,19 @@ RSpec.describe MobileSessions::Creator do
       expect(MobileSession.last.device).to eq(device)
     end
 
+    it 'labels a phone-microphone session Builtin, as legacy mic streams read' do
+      create(:threshold_set, :phone_microphone, :default)
+      params = valid_params.merge(
+        device: { mac_address: 'Builtin', model: 'Phone Microphone' },
+        streams: [{ sensor_name: 'Phone Microphone', unit_symbol: 'dB' }],
+      )
+
+      creator.call(data: params, user: user)
+
+      expect(Stream.last.sensor_package_name).to eq('Builtin')
+      expect(Device.last).to have_attributes(mac_address: 'BUILTIN', name: 'Builtin')
+    end
+
     it 'writes sensor_package_name as <Model>:<mac>, matching legacy rows' do
       creator.call(data: valid_params, user: user)
 

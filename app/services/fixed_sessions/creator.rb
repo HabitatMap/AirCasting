@@ -231,7 +231,7 @@ module FixedSessions
     # See Device#sensor_package_name. Falls back to the column default when a
     # session has no device.
     def stream_package_name(device)
-      return 'Builtin' unless device
+      return Device::BUILTIN_SENSOR_PACKAGE_NAME unless device
 
       device.sensor_package_name
     end

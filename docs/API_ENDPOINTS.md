@@ -188,8 +188,9 @@ lowercase or uppercase — AirBeam Mini FW 1.0.0 writes it uppercase where older
 firmware wrote lowercase — and both variants are sent as exact values so the
 lookup stays on `index_streams_on_sensor_package_name`. `:` and `-` stay
 distinct: live Bluetooth recordings use `:`, fixed sessions over WiFi and
-SD-card syncs use `-`. `spec/swagger/v3/sessions_spec.rb` documents the
-response.
+SD-card syncs use `-`. Phone-microphone streams read plain `Builtin` from every
+client (v3 maps the `Builtin` device to it). `spec/swagger/v3/sessions_spec.rb`
+documents the response.
 
 ## Share links
 

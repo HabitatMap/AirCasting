@@ -211,7 +211,9 @@ RSpec.describe 'AirBeam Mobile Sessions', type: :request do
             required: %w[mac_address model],
             description: 'Registers the device on first use, named `<Model>:<mac>`, and never changes an ' \
                          'existing one; a `name` sent here is ignored — set it with ' \
-                         '`PATCH /api/v3/devices/{mac_address}`.',
+                         '`PATCH /api/v3/devices/{mac_address}`. Streams carry the same string as ' \
+                         '`sensor_package_name`. The phone microphone (`mac_address` `Builtin`) is ' \
+                         'labelled `Builtin` instead, as phone-mic streams from every client read.',
             properties: {
               mac_address: { type: :string, example: 'AA:BB:CC:DD:EE:FF',
                              description: 'Stable device identifier. For an AirBeam this is its MAC; ' \
