@@ -46,6 +46,9 @@ tags:
   description: 'Legacy AirBeam fixed session create, measurement upload and polling
     (the `realtime/*` paths), plus the fixed session and stream reads. Replaced by
     *Mobile app: Fixed sessions*.'
+- name: 'Mobile app: Devices'
+  description: 'The caller''s AirBeams on `/api/v3`, for the AirBeam management screen:
+    list them, rename one.'
 - name: 'Mobile app: Explore map'
   description: Public map of active AirBeam fixed sessions and government stations
     together, clustered on the server.
@@ -3712,6 +3715,234 @@ paths:
                         message: must be greater than or equal to start_date
                         params:
                           other: start_date
+  "/api/v3/devices":
+    get:
+      summary: "[ALPHA] List the caller's AirBeams"
+      tags:
+      - 'Mobile app: Devices'
+      description: |
+        Every AirBeam the caller owns (`model` starting `AirBeam`), most
+        recently used first; those with no measurements come last,
+        `last_used_at` null. The phone microphone, which phone-mic sessions also
+        register as a device, is not listed. A device is registered by its first
+        `POST /api/v3/mobile_sessions` or `POST /api/v3/fixed_sessions` and
+        stays listed after its sessions are deleted.
+      responses:
+        '200':
+          description: the devices
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required:
+                  - mac_address
+                  - model
+                  - name
+                  - last_used_at
+                  properties:
+                    mac_address:
+                      type: string
+                      example: CC8DA2692E7C
+                      description: The id the device was registered with by a session
+                        create. Addresses the device in PATCH.
+                    model:
+                      type: string
+                      example: AirBeamMini
+                    name:
+                      type: string
+                      nullable: true
+                      example: Backpack
+                      description: The owner's label. A new device is named `<Model>:<mac>`,
+                        its streams' `sensor_package_name` (e.g. `AirBeamMini:cc8da2692e7c`).
+                        Null only on rows registered before that default existed and
+                        not yet backfilled.
+                    last_used_at:
+                      type: integer
+                      format: int64
+                      nullable: true
+                      example: 1765360800000
+                      description: 'Epoch ms, UTC: time of the newest measurement
+                        across the sessions recorded with the device. Null for a device
+                        with no measurements.'
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: unauthorized
+                  message:
+                    type: string
+                    example: Unauthorized
+  "/api/v3/devices/{mac_address}":
+    patch:
+      summary: "[ALPHA] Rename an AirBeam"
+      tags:
+      - 'Mobile app: Devices'
+      description: |
+        Sets the owner's label for one AirBeam. The only way `name` changes:
+        session creates ignore `device.name` and only set the default on a new
+        device.
+
+        `mac_address` is matched case-insensitively. Surrounding whitespace in
+        `name` is stripped; `null`, `""` or whitespace only resets it to the
+        default, `<Model>:<mac>`. Labels need not be unique. Does not change any
+        session or stream. The phone microphone answers 404, as it is not
+        listed.
+      parameters:
+      - name: mac_address
+        in: path
+        required: true
+        example: CC8DA2692E7C
+        schema:
+          type: string
+      responses:
+        '200':
+          description: the renamed device
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - mac_address
+                - model
+                - name
+                - last_used_at
+                properties:
+                  mac_address:
+                    type: string
+                    example: CC8DA2692E7C
+                    description: The id the device was registered with by a session
+                      create. Addresses the device in PATCH.
+                  model:
+                    type: string
+                    example: AirBeamMini
+                  name:
+                    type: string
+                    nullable: true
+                    example: Backpack
+                    description: The owner's label. A new device is named `<Model>:<mac>`,
+                      its streams' `sensor_package_name` (e.g. `AirBeamMini:cc8da2692e7c`).
+                      Null only on rows registered before that default existed and
+                      not yet backfilled.
+                  last_used_at:
+                    type: integer
+                    format: int64
+                    nullable: true
+                    example: 1765360800000
+                    description: 'Epoch ms, UTC: time of the newest measurement across
+                      the sessions recorded with the device. Null for a device with
+                      no measurements.'
+        '400':
+          description: validation error — `fields` names the offending key
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: validation_error
+                  message:
+                    type: string
+                    example: Request body is invalid
+                  fields:
+                    type: object
+                    description: |
+                      Per-field validation errors. Present only when the request shape is wrong.
+
+                      Keys are the parameters that failed, nested exactly as they were sent — a
+                      bad stream appears under its index in the array. Every leaf is a list of
+                      objects, one per failure:
+
+                      - `code` — machine-readable. Switch on this to show your own translated
+                        message; this API is not localised.
+                      - `message` — English, a fallback for codes you do not handle yet. Never
+                        parse it.
+                      - `params` — present when the message interpolates a value, so the
+                        sentence can be rebuilt in another language. `too_small` carries `min`,
+                        `not_included` carries `allowed`.
+
+                      Codes for a value of the wrong shape are the same on every endpoint:
+
+                      `missing`, `blank`, `not_a_string`, `not_an_integer`, `not_a_float`,
+                      `not_a_boolean`, `not_a_time`, `not_a_date`, `not_a_date_time`,
+                      `not_an_array`, `not_a_hash`, `too_small` (`min`), `too_large` (`max`),
+                      `too_short` (`min`), `too_long` (`max`), `not_included` (`allowed`),
+                      `invalid_format` (`format`), `wrong_size` (`size`).
+
+                      Codes for a rule the endpoint enforces are specific to it — `greater_than`,
+                      `greater_than_or_equal_to`, `window_too_long`, `unknown_value`, `duplicate`,
+                      `requires_one_of` and so on. Each one that compares two parameters carries
+                      the other's name in `params.other`. Each operation's `fields` example shows
+                      the codes it can return.
+
+                      New codes are added as the API grows, and `invalid` is used wherever a
+                      failure has prose but no code assigned yet. Treat both the same way: fall
+                      back to `message`. A client must never break on a code it does not know.
+                    example:
+                      name:
+                      - code: too_long
+                        message: size cannot be greater than 64
+                        params:
+                          max: 64
+        '404':
+          description: no such AirBeam for this user
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: device_not_found
+                  message:
+                    type: string
+                    example: Device not found
+        '401':
+          description: unauthorized
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: unauthorized
+                  message:
+                    type: string
+                    example: Unauthorized
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - name
+              properties:
+                name:
+                  type: string
+                  nullable: true
+                  maxLength: 64
+                  example: Backpack
+        required: true
   "/api/v3/explore/map":
     get:
       summary: "[ALPHA] Active AirBeam fixed sessions and government stations in a
@@ -5158,7 +5389,9 @@ paths:
                   - mac_address
                   - model
                   description: Shipped app versions may still send this object under
-                    the key `airbeam`.
+                    the key `airbeam`. Registers the device on first use, named `<Model>:<mac>`,
+                    and never changes an existing one; a `name` sent here is ignored
+                    — set it with `PATCH /api/v3/devices/{mac_address}`.
                   properties:
                     mac_address:
                       type: string
@@ -5169,10 +5402,6 @@ paths:
                       type: string
                       example: AirBeamMini
                       description: Free-form model name.
-                    name:
-                      type: string
-                      nullable: true
-                      example: Roof sensor
                 streams:
                   type: array
                   minItems: 1
@@ -7366,6 +7595,12 @@ paths:
                   required:
                   - mac_address
                   - model
+                  description: Registers the device on first use, named `<Model>:<mac>`,
+                    and never changes an existing one; a `name` sent here is ignored
+                    — set it with `PATCH /api/v3/devices/{mac_address}`. Streams carry
+                    the same string as `sensor_package_name`. The phone microphone
+                    (`mac_address` `Builtin`) is labelled `Builtin` instead, as phone-mic
+                    streams from every client read.
                   properties:
                     mac_address:
                       type: string
@@ -7378,10 +7613,6 @@ paths:
                       example: AirBeamMini
                       description: Free-form model name — not restricted to AirBeam
                         models.
-                    name:
-                      type: string
-                      nullable: true
-                      example: My AirBeam
                 streams:
                   type: array
                   minItems: 1

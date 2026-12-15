@@ -111,10 +111,34 @@ RSpec.describe MobileSessions::Creator do
       expect(MobileSession.last.device.user_id).to eq(user.id)
     end
 
-    it 'updates device name when provided' do
+    it 'names a new device after its sensor_package_name, ignoring a sent name' do
+      # The label is changed only through PATCH /api/v3/devices/:mac_address.
       params = valid_params.deep_merge(device: { name: 'My AirBeam' })
       creator.call(data: params, user: user)
-      expect(Device.last.name).to eq('My AirBeam')
+      expect(Device.last.name).to eq('AirBeamMini:aa:bb:cc:dd:ee:ff')
+      expect(Device.last.name).to eq(Stream.last.sensor_package_name)
+    end
+
+    it 'never writes to an existing device row' do
+      device = create(:device, user: user, mac_address: 'AA:BB:CC:DD:EE:FF', model: 'AirBeam3', name: 'Backpack')
+      params = valid_params.deep_merge(device: { model: 'AirBeamMini', name: 'Session title' })
+
+      expect { creator.call(data: params, user: user) }.not_to(change { device.reload.updated_at })
+      expect(device.reload).to have_attributes(model: 'AirBeam3', name: 'Backpack')
+      expect(MobileSession.last.device).to eq(device)
+    end
+
+    it 'labels a phone-microphone session Builtin, as legacy mic streams read' do
+      create(:threshold_set, :phone_microphone, :default)
+      params = valid_params.merge(
+        device: { mac_address: 'Builtin', model: 'Phone Microphone' },
+        streams: [{ sensor_name: 'Phone Microphone', unit_symbol: 'dB' }],
+      )
+
+      creator.call(data: params, user: user)
+
+      expect(Stream.last.sensor_package_name).to eq('Builtin')
+      expect(Device.last).to have_attributes(mac_address: 'BUILTIN', name: 'Builtin')
     end
 
     it 'writes sensor_package_name as <Model>:<mac>, matching legacy rows' do

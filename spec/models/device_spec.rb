@@ -14,6 +14,20 @@ RSpec.describe Device do
     it { is_expected.to belong_to(:user) }
   end
 
+  describe '#sensor_package_name' do
+    it 'is <Model>:<mac> with the mac lowercased for an AirBeam' do
+      expect(build(:device, model: 'AirBeamMini', mac_address: 'CC8DA2692E7C').sensor_package_name)
+        .to eq('AirBeamMini:cc8da2692e7c')
+    end
+
+    it 'is Builtin for the phone microphone, as legacy mic streams read' do
+      mic = create(:device, mac_address: 'Builtin', model: 'Phone Microphone')
+
+      expect(mic).to be_phone_microphone
+      expect(mic.sensor_package_name).to eq('Builtin')
+    end
+  end
+
   describe 'mac_address identity' do
     it 'lets two users hold the same mac_address' do
       create(:device, user: create(:user), mac_address: 'AA:BB:CC:DD:EE:FF')
