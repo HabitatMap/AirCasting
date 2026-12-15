@@ -96,12 +96,13 @@ RSpec.describe FixedSessions::Creator do
         .not_to change(Device, :count)
     end
 
-    it 'ignores a device name sent with the session' do
-      # Shipped apps send the session title here; the label is set only through
-      # PATCH /api/v3/devices/:mac_address.
+    it 'names a new device after its sensor_package_name, ignoring a sent name' do
+      # Shipped apps send the session title here; the label is changed only
+      # through PATCH /api/v3/devices/:mac_address.
       params = valid_params.deep_merge(device: { name: 'Bedroom' })
       creator.call(data: params, user: user)
-      expect(Device.last.name).to be_nil
+      expect(Device.last.name).to eq('AirBeamMini:aa:bb:cc:dd:ee:ff')
+      expect(Device.last.name).to eq(Stream.last.sensor_package_name)
     end
 
     it 'never writes to an existing device row' do

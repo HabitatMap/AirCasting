@@ -198,8 +198,9 @@ RSpec.describe 'AirBeamMini Fixed Sessions Binary Flow', type: :request do
             type: :object,
             required: %w[mac_address model],
             description: 'Shipped app versions may still send this object under the key `airbeam`. ' \
-                         'Registers the device on first use and never changes an existing one; a `name` ' \
-                         'sent here is ignored — set it with `PATCH /api/v3/devices/{mac_address}`.',
+                         'Registers the device on first use, named `<Model>:<mac>`, and never changes an ' \
+                         'existing one; a `name` sent here is ignored — set it with ' \
+                         '`PATCH /api/v3/devices/{mac_address}`.',
             properties: {
               mac_address: { type: :string, example: 'AA:BB:CC:DD:EE:FF',
                              description: 'Any stable device id — not necessarily a hardware MAC.' },

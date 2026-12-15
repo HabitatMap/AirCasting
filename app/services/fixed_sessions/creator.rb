@@ -130,9 +130,10 @@ module FixedSessions
 
     # Read-or-insert: a session create never writes to an existing device row.
     # The mac is the lookup key, the model belongs to the hardware, and the name
-    # is the owner's label, set only through PATCH /api/v3/devices/:mac_address.
+    # is the owner's label, changed only through PATCH /api/v3/devices/:mac_address.
     # Shipped Android 4.0.x and the iOS Mini V2 branch send the session title as
-    # `airbeam.name`, so copying it here renamed the device on every session.
+    # `airbeam.name`, so copying it here renamed the device on every session. A
+    # new row is named after its streams' sensor_package_name until relabelled.
     #
     # Scoped to the caller: a mac_address identifies a device only within one
     # user's account (see Device). A concurrent insert of the same device loses
@@ -142,7 +143,9 @@ module FixedSessions
       mac_address = Device.normalize_mac_address(device_params[:mac_address])
 
       user.devices.find_by(mac_address: mac_address) ||
-        user.devices.create!(mac_address: mac_address, model: device_params[:model])
+        user.devices.create!(mac_address: mac_address, model: device_params[:model]) do |device|
+          device.name = device.sensor_package_name
+        end
     end
 
     def create_session(data, user, device)
@@ -225,15 +228,12 @@ module FixedSessions
       raise DuplicateStreamError
     end
 
-    # `<Model>:<mac>` is the shape every legacy row uses, and the
-    # `Sessions::IndexInteractor` package-name filter lowercases everything after
-    # the first separator, so the mac is stored lowercased here even though
-    # `devices.mac_address` keeps its canonical upper-case form. Falls back to the
-    # column default when a session has no device.
+    # See Device#sensor_package_name. Falls back to the column default when a
+    # session has no device.
     def stream_package_name(device)
       return 'Builtin' unless device
 
-      "#{device.model}:#{device.mac_address.downcase}"
+      device.sensor_package_name
     end
 
     # Threshold resolution, in order:

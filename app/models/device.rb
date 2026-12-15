@@ -14,6 +14,18 @@ class Device < ApplicationRecord
     value.to_s.strip.upcase.presence
   end
 
+  # `<Model>:<mac>` — the shape every legacy stream row carries in
+  # `sensor_package_name`, with the mac lowercased: `mac_address` keeps its
+  # upper-case form, but the `Sessions::IndexInteractor` package-name filter
+  # lowercases everything after the first separator. Also the device's default
+  # `name`, so a device nobody has labelled reads the way its sessions do.
+  #
+  # `lib/tasks/backfill_device_names.rake` builds the same string in SQL
+  # (`model || ':' || LOWER(mac_address)`); change both together.
+  def sensor_package_name
+    "#{model}:#{mac_address.downcase}"
+  end
+
   private
 
   def normalize_mac_address
