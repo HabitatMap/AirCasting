@@ -155,6 +155,12 @@ Rails.application.routes.draw do
         get 'threshold_alerts', to: 'stations/threshold_alerts#show'
         put 'threshold_alerts', to: 'stations/threshold_alerts#update'
       end
+      # Keyed by mac_address. The constraint lets an id carry dots, which the
+      # default segment pattern would read as a format extension; custom
+      # integrations may send any stable id (see CreateFixedSessionContract).
+      resources :devices, only: %i[index], param: :mac_address do
+        patch '/', action: :update, on: :member, constraints: { mac_address: %r{[^/]+} }
+      end
       resources :mobile_sessions, only: %i[index show create destroy], param: :uuid do
         patch '/', action: :update, on: :member
         post 'finish', action: :finish, on: :member

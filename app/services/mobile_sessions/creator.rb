@@ -128,17 +128,24 @@ module MobileSessions
       Failure.new(error_code: ErrorCodes::SESSION_UUID_TAKEN, message: UUID_TAKEN_MESSAGE)
     end
 
+    # Read-or-insert: a session create never writes to an existing device row.
+    # The mac is the lookup key, the model belongs to the hardware, and the name
+    # is the owner's label, changed only through PATCH /api/v3/devices/:mac_address.
+    # Shipped Android 4.0.x and the iOS Mini V2 branch send the session title as
+    # `airbeam.name`, so copying it here renamed the device on every session. A
+    # new row is named after its streams' sensor_package_name until relabelled.
+    #
+    # Scoped to the caller: a mac_address identifies a device only within one
+    # user's account (see Device). A concurrent insert of the same device loses
+    # on index_devices_on_user_id_and_mac_address and surfaces as the
+    # RecordNotUnique handled in #call.
     def find_or_create_device(device_params, user)
-      # Scoped to the caller: a mac_address identifies a device only within one
-      # user's account (see Device).
-      device =
-        user.devices.find_or_initialize_by(
-          mac_address: Device.normalize_mac_address(device_params[:mac_address]),
-        )
-      device.model = device_params[:model]
-      device.name = device_params[:name] if device_params.key?(:name)
-      device.save!
-      device
+      mac_address = Device.normalize_mac_address(device_params[:mac_address])
+
+      user.devices.find_by(mac_address: mac_address) ||
+        user.devices.create!(mac_address: mac_address, model: device_params[:model]) do |device|
+          device.name = device.sensor_package_name
+        end
     end
 
     def create_session(data, user, device)
@@ -221,14 +228,12 @@ module MobileSessions
       canonical_values[canonical] || stream_params[field].to_s.strip.presence
     end
 
-    # `<Model>:<mac>`, the shape every legacy row uses. The mac is lowercased
-    # here — `devices.mac_address` keeps its upper-case form, but the
-    # `Sessions::IndexInteractor` package-name filter lowercases everything after
-    # the first separator. Falls back to the column default with no device.
+    # See Device#sensor_package_name. Falls back to the column default when a
+    # session has no device.
     def stream_package_name(device)
-      return 'Builtin' unless device
+      return Device::BUILTIN_SENSOR_PACKAGE_NAME unless device
 
-      "#{device.model}:#{device.mac_address.downcase}"
+      device.sensor_package_name
     end
 
     # Threshold resolution, in order:

@@ -78,6 +78,8 @@ Highcharts can plot with `useUTC: true`.
 | GET | `/api/v3/mobile_sessions/{uuid}/measurements` | Measurements for one stream — `sensor_name` required; last 6h by default, or a ≤12h `start_time`/`end_time` window. No point cap |
 | POST | `/api/v3/mobile_sessions/{uuid}/finish` | Declare the recording over. Optional `finished_at` (epoch ms, UTC) so a finish queued while offline records the user's instant, not the request's; omit it and the server stamps its own clock. Safe to retry — the first value wins |
 | POST | `/api/v3/mobile_sessions/{uuid}/measurements` | Upload binary measurements (25-byte frames, 3000 max per request) |
+| GET | `/api/v3/devices` | All the caller's AirBeams (`model` starting `AirBeam`; never the phone microphone), most recently used first, those with no measurements last (`last_used_at` null): `[{mac_address, model, name, last_used_at}]`, `last_used_at` epoch ms UTC of the newest measurement (`sessions.end_time_local` through the session zone). `spec/swagger/v3/devices_spec.rb` |
+| PATCH | `/api/v3/devices/{mac_address}` | Rename an AirBeam (the phone microphone answers 404): `{name}` required, ≤64 chars, stripped; `null`/`""` resets to the default `<Model>:<mac>` (its streams' `sensor_package_name`). Mac matched case-insensitively. Session creates register a device on first use with that default and never change it, ignoring any `device.name`. Never touches `sensor_package_name`. 404 `device_not_found` |
 | GET | `/api/v3/fixed_sessions` | List the signed-in user's fixed sessions (paginated) |
 | POST | `/api/v3/fixed_sessions` | Create a fixed session and its streams |
 | GET | `/api/v3/fixed_sessions/{uuid}` | One session, same shape as an `index` row — direct lookup by uuid |
@@ -186,8 +188,9 @@ lowercase or uppercase — AirBeam Mini FW 1.0.0 writes it uppercase where older
 firmware wrote lowercase — and both variants are sent as exact values so the
 lookup stays on `index_streams_on_sensor_package_name`. `:` and `-` stay
 distinct: live Bluetooth recordings use `:`, fixed sessions over WiFi and
-SD-card syncs use `-`. `spec/swagger/v3/sessions_spec.rb` documents the
-response.
+SD-card syncs use `-`. Phone-microphone streams read plain `Builtin` from every
+client (v3 maps the `Builtin` device to it). `spec/swagger/v3/sessions_spec.rb`
+documents the response.
 
 ## Share links
 

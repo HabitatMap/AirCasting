@@ -62,10 +62,11 @@ RSpec.describe Api::CreateMobileSessionContract do
     expect(result.errors[:device][:mac_address]).to be_present
   end
 
-  it 'accepts an optional device name' do
+  it 'accepts and drops a device name' do
+    # The device label has its own endpoint; a name sent here is not an error.
     result = contract.call(valid_params.deep_merge(device: { name: 'My AirBeam' }))
     expect(result).to be_success
-    expect(result.to_h[:device][:name]).to eq('My AirBeam')
+    expect(result.to_h[:device]).not_to have_key(:name)
   end
 
   it 'fails when streams is empty' do
