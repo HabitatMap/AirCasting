@@ -52,6 +52,10 @@ tags:
 - name: 'Mobile app: Explore map'
   description: Public map of active AirBeam fixed sessions and government stations
     together, clustered on the server.
+- name: 'Mobile app: Favorites'
+  description: 'The caller''s favourite AirBeam fixed sessions (their own or public),
+    own AirBeam mobile sessions and government stations, in an order the caller sets:
+    list, add, remove, reorder.'
 - name: 'Mobile app: Thresholds'
   description: The default colour-scale bands for every measurement AirCasting serves.
 - name: 'Mobile app: Threshold alerts'
@@ -4602,6 +4606,708 @@ paths:
                   message:
                     type: string
                     example: Station not found
+  "/api/v3/favorites":
+    get:
+      summary: "[ALPHA] The caller's favourites"
+      tags:
+      - 'Mobile app: Favorites'
+      description: |
+        Everything a favourites card shows, for every favourite at once, in the caller's order.
+        Field for field a subset of `GET /api/v3/explore/stations/{uuid}` (same names, types and
+        rounding) minus `share_url`, `update_frequency` and `last_24h`, plus `session_type`,
+        `is_indoor`, `tag_list`, `is_available` and per stream `average_value`.
+
+        Not paginated.
+
+        **Every favourite is listed**, including one the caller could no longer add — a
+        government station excluded from the map since — with `is_available: false`, so it can
+        be shown greyed out and removed.
+      responses:
+        '200':
+          description: the favourites, top first
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - favorites
+                properties:
+                  favorites:
+                    type: array
+                    description: 'In the caller''s order, top first. No position numbers:
+                      the array order is the order'
+                    items:
+                      type: object
+                      required:
+                      - uuid
+                      - source
+                      - session_type
+                      - title
+                      - provider
+                      - latitude
+                      - longitude
+                      - time_zone
+                      - device_model
+                      - is_indoor
+                      - tag_list
+                      - is_active
+                      - is_available
+                      - streams
+                      properties:
+                        uuid:
+                          type: string
+                          example: 0b7e3f5a-6c1d-4e2f-9a8b-3c4d5e6f7a8b
+                          description: "`sessions.uuid` for AirBeam, `stations.uuid`
+                            for government — what PUT and DELETE take"
+                        source:
+                          type: string
+                          enum:
+                          - airbeam
+                          - government
+                          example: airbeam
+                        session_type:
+                          type: string
+                          enum:
+                          - fixed
+                          - mobile
+                          example: fixed
+                          description: "`mobile` only for an AirBeam mobile session
+                            (always the caller's own). Government stations are `fixed`"
+                        title:
+                          type: string
+                          example: Home AirBeam Garden
+                        provider:
+                          type: string
+                          example: jane
+                          description: 'AirBeam: the owner''s username. Government:
+                            the source''s full name'
+                        latitude:
+                          type: number
+                          format: double
+                          nullable: true
+                          example: 40.1
+                          description: For a mobile session, where it started
+                        longitude:
+                          type: number
+                          format: double
+                          nullable: true
+                          example: -73.2
+                        time_zone:
+                          type: string
+                          example: America/New_York
+                          description: IANA zone of the sensor; render `last_measurement.time`
+                            in it
+                        device_model:
+                          type: string
+                          nullable: true
+                          example: AirBeamMini
+                          description: Model only, as on the explore station detail.
+                            Null for government, for a phone-microphone session, and
+                            where no known model can be read
+                        is_indoor:
+                          type: boolean
+                          example: false
+                          description: Always false for government
+                        tag_list:
+                          type: string
+                          example: home alaska
+                          description: Space-separated, as on `/api/v3/fixed_sessions`.
+                            Empty for government
+                        is_active:
+                          type: boolean
+                          example: true
+                          description: Not finished by its owner and reported within
+                            the last 24 hours. A mobile session reports through its
+                            end time
+                        is_available:
+                          type: boolean
+                          example: true
+                          description: Whether it could be added today, which is also
+                            whether "See details" (`/api/v3/explore/stations/{uuid}`)
+                            opens. False for a government station excluded from the
+                            map since it was added — still listed, with its readings
+                            — and for someone else's session the map no longer shows,
+                            listed with no streams. Show it greyed out and offer removal,
+                            not details
+                        streams:
+                          type: array
+                          description: Every stream, catalogue order first, the rest
+                            by sensor name. Each carries its value, so switching streams
+                            on a card needs no request. Empty for an own session that
+                            has no streams yet, and for someone else's unavailable
+                            session
+                          items:
+                            type: object
+                            required:
+                            - stream_id
+                            - sensor_name
+                            - measurement_type
+                            - unit_symbol
+                            - last_measurement
+                            - average_value
+                            properties:
+                              stream_id:
+                                type: integer
+                                example: 35404
+                                description: "`streams.id` for AirBeam, `station_streams.id`
+                                  for government — unique only within a `source`.
+                                  The same id the explore endpoints send"
+                              sensor_name:
+                                type: string
+                                example: AirBeamMini-PM1
+                                description: 'As on `/api/v3/explore/stations/{uuid}`:
+                                  `Government-<pollutant>` for a government stream'
+                              measurement_type:
+                                type: string
+                                example: Particulate Matter
+                              unit_symbol:
+                                type: string
+                                example: µg/m³
+                              last_measurement:
+                                type: object
+                                nullable: true
+                                required:
+                                - value
+                                - time
+                                description: The value the explore station detail
+                                  shows as NOW, same shape. **Always null for a mobile
+                                  session** (read `average_value`), and null for a
+                                  stream that has never reported
+                                properties:
+                                  value:
+                                    type: integer
+                                    example: 8
+                                    description: 'Rounded to a whole number. AirBeam
+                                      fixed: the last hourly average, or the newest
+                                      reading while there is none. Government: the
+                                      newest reading'
+                                  time:
+                                    type: integer
+                                    format: int64
+                                    example: 1793282400000
+                                    description: Epoch milliseconds, UTC
+                              average_value:
+                                type: integer
+                                nullable: true
+                                example:
+                                description: 'Mobile sessions only: the session average
+                                  of this stream, rounded. **Always null for a fixed
+                                  session and a government station**'
+        '401':
+          description: no or invalid token
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: unauthorized
+                  message:
+                    type: string
+                    example: Unauthorized
+  "/api/v3/favorites/{uuid}":
+    parameters:
+    - name: uuid
+      in: path
+      required: true
+      schema:
+        type: string
+      description: A session `uuid` (from the explore endpoints or the caller's own
+        session lists) or a government station `uuid`
+    put:
+      summary: "[ALPHA] Add a favourite"
+      tags:
+      - 'Mobile app: Favorites'
+      description: |
+        Adds it **on top** of the list and answers it as `GET /api/v3/favorites` lists it.
+
+        What can be a favourite: any AirBeam fixed session of the caller's, someone else's
+        AirBeam fixed session the explore map would show (contributed, outdoor), any AirBeam
+        mobile session of the caller's, and a government station the explore map shows.
+        Anything else answers 404, the same as a uuid that does not exist.
+
+        **Idempotent:** adding an existing favourite answers 200 and leaves it where it is in the
+        order — this is not "move to top"; use `PUT /api/v3/favorites/order` for that.
+      responses:
+        '200':
+          description: the favourite, as the list shows it
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - uuid
+                - source
+                - session_type
+                - title
+                - provider
+                - latitude
+                - longitude
+                - time_zone
+                - device_model
+                - is_indoor
+                - tag_list
+                - is_active
+                - is_available
+                - streams
+                properties:
+                  uuid:
+                    type: string
+                    example: 0b7e3f5a-6c1d-4e2f-9a8b-3c4d5e6f7a8b
+                    description: "`sessions.uuid` for AirBeam, `stations.uuid` for
+                      government — what PUT and DELETE take"
+                  source:
+                    type: string
+                    enum:
+                    - airbeam
+                    - government
+                    example: airbeam
+                  session_type:
+                    type: string
+                    enum:
+                    - fixed
+                    - mobile
+                    example: fixed
+                    description: "`mobile` only for an AirBeam mobile session (always
+                      the caller's own). Government stations are `fixed`"
+                  title:
+                    type: string
+                    example: Home AirBeam Garden
+                  provider:
+                    type: string
+                    example: jane
+                    description: 'AirBeam: the owner''s username. Government: the
+                      source''s full name'
+                  latitude:
+                    type: number
+                    format: double
+                    nullable: true
+                    example: 40.1
+                    description: For a mobile session, where it started
+                  longitude:
+                    type: number
+                    format: double
+                    nullable: true
+                    example: -73.2
+                  time_zone:
+                    type: string
+                    example: America/New_York
+                    description: IANA zone of the sensor; render `last_measurement.time`
+                      in it
+                  device_model:
+                    type: string
+                    nullable: true
+                    example: AirBeamMini
+                    description: Model only, as on the explore station detail. Null
+                      for government, for a phone-microphone session, and where no
+                      known model can be read
+                  is_indoor:
+                    type: boolean
+                    example: false
+                    description: Always false for government
+                  tag_list:
+                    type: string
+                    example: home alaska
+                    description: Space-separated, as on `/api/v3/fixed_sessions`.
+                      Empty for government
+                  is_active:
+                    type: boolean
+                    example: true
+                    description: Not finished by its owner and reported within the
+                      last 24 hours. A mobile session reports through its end time
+                  is_available:
+                    type: boolean
+                    example: true
+                    description: Whether it could be added today, which is also whether
+                      "See details" (`/api/v3/explore/stations/{uuid}`) opens. False
+                      for a government station excluded from the map since it was
+                      added — still listed, with its readings — and for someone else's
+                      session the map no longer shows, listed with no streams. Show
+                      it greyed out and offer removal, not details
+                  streams:
+                    type: array
+                    description: Every stream, catalogue order first, the rest by
+                      sensor name. Each carries its value, so switching streams on
+                      a card needs no request. Empty for an own session that has no
+                      streams yet, and for someone else's unavailable session
+                    items:
+                      type: object
+                      required:
+                      - stream_id
+                      - sensor_name
+                      - measurement_type
+                      - unit_symbol
+                      - last_measurement
+                      - average_value
+                      properties:
+                        stream_id:
+                          type: integer
+                          example: 35404
+                          description: "`streams.id` for AirBeam, `station_streams.id`
+                            for government — unique only within a `source`. The same
+                            id the explore endpoints send"
+                        sensor_name:
+                          type: string
+                          example: AirBeamMini-PM1
+                          description: 'As on `/api/v3/explore/stations/{uuid}`: `Government-<pollutant>`
+                            for a government stream'
+                        measurement_type:
+                          type: string
+                          example: Particulate Matter
+                        unit_symbol:
+                          type: string
+                          example: µg/m³
+                        last_measurement:
+                          type: object
+                          nullable: true
+                          required:
+                          - value
+                          - time
+                          description: The value the explore station detail shows
+                            as NOW, same shape. **Always null for a mobile session**
+                            (read `average_value`), and null for a stream that has
+                            never reported
+                          properties:
+                            value:
+                              type: integer
+                              example: 8
+                              description: 'Rounded to a whole number. AirBeam fixed:
+                                the last hourly average, or the newest reading while
+                                there is none. Government: the newest reading'
+                            time:
+                              type: integer
+                              format: int64
+                              example: 1793282400000
+                              description: Epoch milliseconds, UTC
+                        average_value:
+                          type: integer
+                          nullable: true
+                          example:
+                          description: 'Mobile sessions only: the session average
+                            of this stream, rounded. **Always null for a fixed session
+                            and a government station**'
+        '404':
+          description: nothing the caller may favourite has this uuid
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: not_found
+                  message:
+                    type: string
+                    example: Session or station not found
+        '401':
+          description: no or invalid token
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: unauthorized
+                  message:
+                    type: string
+                    example: Unauthorized
+    delete:
+      summary: "[ALPHA] Remove a favourite"
+      tags:
+      - 'Mobile app: Favorites'
+      description: "**Idempotent:** 204 whether or not it was a favourite. The rest
+        keep their order.\n"
+      responses:
+        '204':
+          description: not a favourite any more
+        '401':
+          description: no or invalid token
+  "/api/v3/favorites/order":
+    put:
+      summary: "[ALPHA] Reorder the favourites"
+      tags:
+      - 'Mobile app: Favorites'
+      description: |
+        The caller's favourites by `uuid`, **top first** — the whole list as it stands when a
+        drag ends. Answers the list in its new order, as `GET /api/v3/favorites` would.
+
+        Lenient about the set, since another device may have changed it since this one loaded:
+        a `uuid` that is not a favourite is ignored, and a favourite left out keeps its relative
+        order **below** the listed ones.
+      parameters: []
+      responses:
+        '200':
+          description: the favourites in their new order
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - favorites
+                properties:
+                  favorites:
+                    type: array
+                    description: 'In the caller''s order, top first. No position numbers:
+                      the array order is the order'
+                    items:
+                      type: object
+                      required:
+                      - uuid
+                      - source
+                      - session_type
+                      - title
+                      - provider
+                      - latitude
+                      - longitude
+                      - time_zone
+                      - device_model
+                      - is_indoor
+                      - tag_list
+                      - is_active
+                      - is_available
+                      - streams
+                      properties:
+                        uuid:
+                          type: string
+                          example: 0b7e3f5a-6c1d-4e2f-9a8b-3c4d5e6f7a8b
+                          description: "`sessions.uuid` for AirBeam, `stations.uuid`
+                            for government — what PUT and DELETE take"
+                        source:
+                          type: string
+                          enum:
+                          - airbeam
+                          - government
+                          example: airbeam
+                        session_type:
+                          type: string
+                          enum:
+                          - fixed
+                          - mobile
+                          example: fixed
+                          description: "`mobile` only for an AirBeam mobile session
+                            (always the caller's own). Government stations are `fixed`"
+                        title:
+                          type: string
+                          example: Home AirBeam Garden
+                        provider:
+                          type: string
+                          example: jane
+                          description: 'AirBeam: the owner''s username. Government:
+                            the source''s full name'
+                        latitude:
+                          type: number
+                          format: double
+                          nullable: true
+                          example: 40.1
+                          description: For a mobile session, where it started
+                        longitude:
+                          type: number
+                          format: double
+                          nullable: true
+                          example: -73.2
+                        time_zone:
+                          type: string
+                          example: America/New_York
+                          description: IANA zone of the sensor; render `last_measurement.time`
+                            in it
+                        device_model:
+                          type: string
+                          nullable: true
+                          example: AirBeamMini
+                          description: Model only, as on the explore station detail.
+                            Null for government, for a phone-microphone session, and
+                            where no known model can be read
+                        is_indoor:
+                          type: boolean
+                          example: false
+                          description: Always false for government
+                        tag_list:
+                          type: string
+                          example: home alaska
+                          description: Space-separated, as on `/api/v3/fixed_sessions`.
+                            Empty for government
+                        is_active:
+                          type: boolean
+                          example: true
+                          description: Not finished by its owner and reported within
+                            the last 24 hours. A mobile session reports through its
+                            end time
+                        is_available:
+                          type: boolean
+                          example: true
+                          description: Whether it could be added today, which is also
+                            whether "See details" (`/api/v3/explore/stations/{uuid}`)
+                            opens. False for a government station excluded from the
+                            map since it was added — still listed, with its readings
+                            — and for someone else's session the map no longer shows,
+                            listed with no streams. Show it greyed out and offer removal,
+                            not details
+                        streams:
+                          type: array
+                          description: Every stream, catalogue order first, the rest
+                            by sensor name. Each carries its value, so switching streams
+                            on a card needs no request. Empty for an own session that
+                            has no streams yet, and for someone else's unavailable
+                            session
+                          items:
+                            type: object
+                            required:
+                            - stream_id
+                            - sensor_name
+                            - measurement_type
+                            - unit_symbol
+                            - last_measurement
+                            - average_value
+                            properties:
+                              stream_id:
+                                type: integer
+                                example: 35404
+                                description: "`streams.id` for AirBeam, `station_streams.id`
+                                  for government — unique only within a `source`.
+                                  The same id the explore endpoints send"
+                              sensor_name:
+                                type: string
+                                example: AirBeamMini-PM1
+                                description: 'As on `/api/v3/explore/stations/{uuid}`:
+                                  `Government-<pollutant>` for a government stream'
+                              measurement_type:
+                                type: string
+                                example: Particulate Matter
+                              unit_symbol:
+                                type: string
+                                example: µg/m³
+                              last_measurement:
+                                type: object
+                                nullable: true
+                                required:
+                                - value
+                                - time
+                                description: The value the explore station detail
+                                  shows as NOW, same shape. **Always null for a mobile
+                                  session** (read `average_value`), and null for a
+                                  stream that has never reported
+                                properties:
+                                  value:
+                                    type: integer
+                                    example: 8
+                                    description: 'Rounded to a whole number. AirBeam
+                                      fixed: the last hourly average, or the newest
+                                      reading while there is none. Government: the
+                                      newest reading'
+                                  time:
+                                    type: integer
+                                    format: int64
+                                    example: 1793282400000
+                                    description: Epoch milliseconds, UTC
+                              average_value:
+                                type: integer
+                                nullable: true
+                                example:
+                                description: 'Mobile sessions only: the session average
+                                  of this stream, rounded. **Always null for a fixed
+                                  session and a government station**'
+        '400':
+          description: validation error — `fields` names the offending entry
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                - fields
+                properties:
+                  error_code:
+                    type: string
+                    example: validation_error
+                  message:
+                    type: string
+                    example: Request body is invalid
+                  fields:
+                    type: object
+                    description: |
+                      Per-field validation errors. Present only when the request shape is wrong.
+
+                      Keys are the parameters that failed, nested exactly as they were sent — a
+                      bad stream appears under its index in the array. Every leaf is a list of
+                      objects, one per failure:
+
+                      - `code` — machine-readable. Switch on this to show your own translated
+                        message; this API is not localised.
+                      - `message` — English, a fallback for codes you do not handle yet. Never
+                        parse it.
+                      - `params` — present when the message interpolates a value, so the
+                        sentence can be rebuilt in another language. `too_small` carries `min`,
+                        `not_included` carries `allowed`.
+
+                      Codes for a value of the wrong shape are the same on every endpoint:
+
+                      `missing`, `blank`, `not_a_string`, `not_an_integer`, `not_a_float`,
+                      `not_a_boolean`, `not_a_time`, `not_a_date`, `not_a_date_time`,
+                      `not_an_array`, `not_a_hash`, `too_small` (`min`), `too_large` (`max`),
+                      `too_short` (`min`), `too_long` (`max`), `not_included` (`allowed`),
+                      `invalid_format` (`format`), `wrong_size` (`size`).
+
+                      Codes for a rule the endpoint enforces are specific to it — `greater_than`,
+                      `greater_than_or_equal_to`, `window_too_long`, `unknown_value`, `duplicate`,
+                      `requires_one_of` and so on. Each one that compares two parameters carries
+                      the other's name in `params.other`. Each operation's `fields` example shows
+                      the codes it can return.
+
+                      New codes are added as the API grows, and `invalid` is used wherever a
+                      failure has prose but no code assigned yet. Treat both the same way: fall
+                      back to `message`. A client must never break on a code it does not know.
+                    example:
+                      uuids:
+                        '1':
+                        - code: duplicate
+                          message: duplicates the entry at index 0
+                          params:
+                            index: 0
+        '401':
+          description: no or invalid token
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - error_code
+                - message
+                properties:
+                  error_code:
+                    type: string
+                    example: unauthorized
+                  message:
+                    type: string
+                    example: Unauthorized
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - uuids
+              properties:
+                uuids:
+                  type: array
+                  items:
+                    type: string
+              example:
+                uuids:
+                - 0b7e3f5a-6c1d-4e2f-9a8b-3c4d5e6f7a8b
+                - fixed-uuid-1
+        required: true
   "/api/v3/fixed_sessions/{uuid}/threshold_alerts":
     parameters:
     - name: uuid

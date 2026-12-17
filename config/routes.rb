@@ -19,7 +19,7 @@ Rails.application.routes.draw do
   devise_for :users,
              controllers: {
                sessions: 'sessions',
-               passwords: 'passwords',
+               passwords: 'passwords'
              }
 
   # Devise has no standalone screen for either end of a password reset: `create`
@@ -40,14 +40,14 @@ Rails.application.routes.draw do
   # AB session share url
   get 's/:url_token' => 'measurement_sessions#show',
       :constraints => {
-        query_string: /.+/,
+        query_string: /.+/
       },
       :as => :short_session
 
   # GOV session share url
   get 'g/:url_token' => 'station_links#show',
       :constraints => {
-        query_string: /.+/,
+        query_string: /.+/
       },
       :as => :short_station
 
@@ -161,6 +161,11 @@ Rails.application.routes.draw do
       resources :devices, only: %i[index], param: :mac_address do
         patch '/', action: :update, on: :member, constraints: { mac_address: %r{[^/]+} }
       end
+      # `order` is a collection route, matched before the `{uuid}` member one.
+      resources :favorites, only: %i[index destroy], param: :uuid do
+        put 'order', action: :order, on: :collection
+        put '/', action: :update, on: :member
+      end
       resources :mobile_sessions, only: %i[index show create destroy], param: :uuid do
         patch '/', action: :update, on: :member
         post 'finish', action: :finish, on: :member
@@ -168,7 +173,6 @@ Rails.application.routes.draw do
         resources :notes, only: %i[index create destroy], module: :mobile_sessions do
           patch '/', action: :update, on: :member
         end
-
       end
     end
 
