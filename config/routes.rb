@@ -155,6 +155,11 @@ Rails.application.routes.draw do
         get 'threshold_alerts', to: 'stations/threshold_alerts#show'
         put 'threshold_alerts', to: 'stations/threshold_alerts#update'
       end
+      # `order` is a collection route, matched before the `{uuid}` member one.
+      resources :favorites, only: %i[index destroy], param: :uuid do
+        put 'order', action: :order, on: :collection
+        put '/', action: :update, on: :member
+      end
       resources :mobile_sessions, only: %i[index show create destroy], param: :uuid do
         patch '/', action: :update, on: :member
         post 'finish', action: :finish, on: :member
