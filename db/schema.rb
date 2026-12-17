@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[7.0].define(version: 2026_12_08_120100) do
+ActiveRecord::Schema[7.0].define(version: 2026_12_16_120300) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "plpgsql"
   enable_extension "postgis"
@@ -171,6 +171,18 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_08_120100) do
     t.index ["epa_staging_batch_id"], name: "idx_epa_transformed_staging_batch_id"
     t.index ["external_ref", "measurement_type", "measured_at"], name: "idx_epa_transformed_measurements_unique", unique: true
     t.index ["ingested_at"], name: "idx_epa_transformed_ingested_at"
+  end
+
+  create_table "favorites", force: :cascade do |t|
+    t.integer "user_id", null: false
+    t.integer "session_id"
+    t.bigint "station_id"
+    t.integer "position", null: false
+    t.datetime "created_at", default: -> { "CURRENT_TIMESTAMP" }, null: false
+    t.index ["session_id", "user_id"], name: "index_favorites_on_session_id_and_user_id", unique: true, where: "(session_id IS NOT NULL)"
+    t.index ["station_id", "user_id"], name: "index_favorites_on_station_id_and_user_id", unique: true, where: "(station_id IS NOT NULL)"
+    t.index ["user_id", "position"], name: "index_favorites_on_user_id_and_position"
+    t.check_constraint "num_nonnulls(session_id, station_id) = 1", name: "favorites_one_target_check"
   end
 
   create_table "fixed_measurements", force: :cascade do |t|
@@ -522,6 +534,9 @@ ActiveRecord::Schema[7.0].define(version: 2026_12_08_120100) do
   add_foreign_key "devices", "users"
   add_foreign_key "epa_load_batches", "epa_ingest_cycles"
   add_foreign_key "epa_staging_batches", "epa_ingest_cycles"
+  add_foreign_key "favorites", "sessions", on_delete: :cascade
+  add_foreign_key "favorites", "stations", on_delete: :cascade
+  add_foreign_key "favorites", "users", on_delete: :cascade
   add_foreign_key "fixed_measurements", "fixed_streams"
   add_foreign_key "fixed_measurements", "streams"
   add_foreign_key "fixed_streams", "sources"
