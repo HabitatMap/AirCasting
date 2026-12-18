@@ -96,7 +96,7 @@ Rails.application.routes.draw do
     resources :sensors, only: %i[index]
 
     namespace :realtime do
-      resources :sessions, only: %i[create show]
+      resources :sessions, only: %i[create]
     end
 
     namespace :fixed do
