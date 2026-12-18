@@ -10,12 +10,6 @@ module Api
 
       respond_to :json
 
-      def show
-        session = FixedSession.find(params[:id])
-
-        respond_with session, sensor_id: params[:sensor_id], methods: %i[notes]
-      end
-
       def create
         if params[:compression]
           decoded = Base64.decode64(params[:session])

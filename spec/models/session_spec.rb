@@ -1,6 +1,17 @@
 require 'rails_helper'
 
 describe Session do
+  describe '#as_json' do
+    # session_token authenticates AirBeam uploads; only FixedSessions::Creator
+    # may hand it out.
+    it 'never includes session_token' do
+      session = create(:fixed_session, session_token: 'leak-canary-session-token')
+
+      expect(session.as_json).not_to have_key('session_token')
+      expect(session.as_json(except: [:title])).not_to have_key('session_token')
+    end
+  end
+
   describe '#filter_by_time_range' do
     it 'returns sessions that started and ended in the range' do
       session =

@@ -191,8 +191,11 @@ class Session < ApplicationRecord
     methods = opts[:methods] || %i[notes]
     methods << :type
     sensor_id = opts.delete(:sensor_id)
+    # session_token is the AirBeam's upload credential; FixedSessions::Creator
+    # hands it out explicitly, so no generic serialisation may include it.
+    except = Array(opts[:except]) | %i[session_token]
 
-    res = super(opts.merge(methods: methods))
+    res = super(opts.merge(methods: methods, except: except))
 
     map_of_streams = {}
     strs =
